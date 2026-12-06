@@ -71,6 +71,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import com.example.ui.components.*
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -175,8 +176,7 @@ class MainActivity : ComponentActivity() {
 private data class TopNavItem(
     val route: Any,
     val labelRes: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
+    val iconContent: @Composable (tint: Color) -> Unit,
     val tag: String
 )
 
@@ -291,10 +291,10 @@ fun PixelBeatRootApp(
 
         val topNavItems = remember {
             listOf(
-                TopNavItem(HomeRoute, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
-                TopNavItem(LibraryRoute, R.string.nav_library, Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic, "nav_library"),
-                TopNavItem(PlaylistsRoute, R.string.nav_playlists, Icons.AutoMirrored.Rounded.QueueMusic, Icons.AutoMirrored.Outlined.QueueMusic, "nav_playlists"),
-                TopNavItem(SettingsRoute, R.string.nav_settings, Icons.Rounded.Settings, Icons.Outlined.Settings, "nav_settings")
+                TopNavItem(HomeRoute, R.string.nav_home, { tint -> PixelHomeIcon(tint = tint, modifier = Modifier.size(20.dp)) }, "nav_home"),
+                TopNavItem(LibraryRoute, R.string.nav_library, { tint -> PixelLibraryIcon(tint = tint, modifier = Modifier.size(20.dp)) }, "nav_library"),
+                TopNavItem(PlaylistsRoute, R.string.nav_playlists, { tint -> PixelPlaylistsIcon(tint = tint, modifier = Modifier.size(20.dp)) }, "nav_playlists"),
+                TopNavItem(SettingsRoute, R.string.nav_settings, { tint -> PixelSettingsIcon(tint = tint, modifier = Modifier.size(20.dp)) }, "nav_settings")
             )
         }
 
@@ -338,10 +338,18 @@ fun PixelBeatRootApp(
                                 selected = selected,
                                 onClick = { navigateTop(item.route) },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                        contentDescription = stringResource(item.labelRes)
-                                    )
+                                    Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                                        val iconColor = if (selected) {
+                                            when {
+                                                colors.isPureDark -> colors.onAccent
+                                                colors.isDark -> colors.cyan
+                                                else -> colors.ink
+                                            }
+                                        } else {
+                                            colors.mutedText
+                                        }
+                                        item.iconContent(iconColor)
+                                    }
                                 },
                                 label = {
                                     Text(
@@ -408,8 +416,7 @@ fun PixelBeatRootApp(
                                     id = item.tag,
                                     label = stringResource(item.labelRes),
                                     selected = selected,
-                                    selectedIcon = item.selectedIcon,
-                                    unselectedIcon = item.unselectedIcon,
+                                    iconContent = item.iconContent,
                                     testTag = item.tag,
                                     onClick = { navigateTop(item.route) }
                                 )

@@ -362,13 +362,14 @@ fun PixelButton(
 
 @Composable
 fun PixelIconButton(
-    icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = PixelTheme.colors.surfaceCard,
     iconTint: Color = PixelTheme.colors.ink,
-    size: Dp = 48.dp
+    size: Dp = 48.dp,
+    icon: ImageVector? = null,
+    iconContent: @Composable ((tint: Color) -> Unit)? = null
 ) {
     val colors = PixelTheme.colors
     val recoil = rememberPixelRecoilState(enabled = true, pressedScale = 0.89f)
@@ -417,12 +418,18 @@ fun PixelIconButton(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = effectiveTint,
-                modifier = Modifier.size(size * 0.5f)
-            )
+            Box(modifier = Modifier.size(size * 0.52f), contentAlignment = Alignment.Center) {
+                if (iconContent != null) {
+                    iconContent(effectiveTint)
+                } else if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = effectiveTint,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
         }
     }
 }

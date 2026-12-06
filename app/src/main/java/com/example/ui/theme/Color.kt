@@ -100,14 +100,5 @@ val DarkAccentColors = listOf(
 val PureBlack = Color(0xFF000000)
 val PureWhite = Color(0xFFFFFFFF)
 
-val PureDarkCardColors = List(5) { PureBlack }
-val PureDarkAccentColors = List(5) { PureBlack }
-
-
-// Pure Original Black & White Palette Tokens (ONLY #000000 and #FFFFFF)
-val PureBlack = Color(0xFF000000)
-val PureWhite = Color(0xFFFFFFFF)
-
-val PureDarkCardColors = List(5) { PureBlack }
-val PureDarkAccentColors = List(5) { PureBlack }
-
+val PureDarkCardColors = listOf(PureBlack, PureBlack, PureBlack, PureBlack, PureBlack)
+val PureDarkAccentColors = listOf(PureBlack, PureBlack, PureBlack, PureBlack, PureBlack)

@@ -39,6 +39,7 @@ import com.example.ui.components.PixelBadge
 import com.example.ui.components.PixelButton
 import com.example.ui.components.PixelCard
 import com.example.ui.components.PixelIconButton
+import com.example.ui.components.PixelPlayIcon
 import com.example.ui.components.formatDurationMs
 import com.example.ui.components.playlistIconForIndex
 import com.example.ui.theme.PixelInk
@@ -164,13 +165,14 @@ fun PlaylistsScreen(
                                 }
                                 if (item.tracks.isNotEmpty()) {
                                     PixelIconButton(
-                                        icon = Icons.Rounded.PlayArrow,
                                         contentDescription = stringResource(R.string.cd_play),
                                         onClick = { onPlayPlaylist(item) },
                                         containerColor = colors.coral,
                                         iconTint = Color.White,
                                         size = 40.dp
-                                    )
+                                    ) { tint ->
+                                        PixelPlayIcon(tint = tint)
+                                    }
                                 }
                             }
 
