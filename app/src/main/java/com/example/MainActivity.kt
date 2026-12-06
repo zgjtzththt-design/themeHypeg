@@ -131,12 +131,14 @@ import com.example.ui.navigation.LibraryRoute
 import com.example.ui.navigation.PlaylistDetailRoute
 import com.example.ui.navigation.PlaylistsRoute
 import com.example.ui.navigation.SettingsRoute
+import com.example.ui.navigation.YouTubeSearchRoute
 import com.example.ui.screens.FullPlayerScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.PlaylistDetailScreen
 import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.YouTubeSearchScreen
 import com.example.ui.theme.PixelBeatTheme
 import com.example.ui.theme.PixelTheme
 import com.example.ui.theme.isThemeDark
@@ -294,6 +296,7 @@ fun PixelBeatRootApp(
                 TopNavItem(HomeRoute, R.string.nav_home, { tint -> PixelHomeIcon(tint = tint, modifier = Modifier.size(20.dp)) }, "nav_home"),
                 TopNavItem(LibraryRoute, R.string.nav_library, { tint -> PixelLibraryIcon(tint = tint, modifier = Modifier.size(20.dp)) }, "nav_library"),
                 TopNavItem(PlaylistsRoute, R.string.nav_playlists, { tint -> PixelPlaylistsIcon(tint = tint, modifier = Modifier.size(20.dp)) }, "nav_playlists"),
+                TopNavItem(YouTubeSearchRoute, R.string.nav_youtube, { tint -> PixelYouTubeIcon(tint = tint, modifier = Modifier.size(20.dp)) }, "nav_youtube"),
                 TopNavItem(SettingsRoute, R.string.nav_settings, { tint -> PixelSettingsIcon(tint = tint, modifier = Modifier.size(20.dp)) }, "nav_settings")
             )
         }
@@ -331,6 +334,7 @@ fun PixelBeatRootApp(
                                 is LibraryRoute -> currentDestination?.hasRoute<LibraryRoute>() == true
                                 is PlaylistsRoute -> currentDestination?.hasRoute<PlaylistsRoute>() == true ||
                                     currentDestination?.hasRoute<PlaylistDetailRoute>() == true
+                                is YouTubeSearchRoute -> currentDestination?.hasRoute<YouTubeSearchRoute>() == true
                                 is SettingsRoute -> currentDestination?.hasRoute<SettingsRoute>() == true
                                 else -> false
                             }
@@ -409,6 +413,7 @@ fun PixelBeatRootApp(
                                     is LibraryRoute -> currentDestination?.hasRoute<LibraryRoute>() == true
                                     is PlaylistsRoute -> currentDestination?.hasRoute<PlaylistsRoute>() == true ||
                                         currentDestination?.hasRoute<PlaylistDetailRoute>() == true
+                                    is YouTubeSearchRoute -> currentDestination?.hasRoute<YouTubeSearchRoute>() == true
                                     is SettingsRoute -> currentDestination?.hasRoute<SettingsRoute>() == true
                                     else -> false
                                 }
@@ -585,6 +590,12 @@ fun PixelBeatRootApp(
                                     onRemoveTrack = { trackId ->
                                         viewModel.removeTrackFromPlaylist(route.playlistId, trackId)
                                     }
+                                )
+                            }
+
+                            composable<YouTubeSearchRoute> {
+                                YouTubeSearchScreen(
+                                    mainViewModel = viewModel
                                 )
                             }
 

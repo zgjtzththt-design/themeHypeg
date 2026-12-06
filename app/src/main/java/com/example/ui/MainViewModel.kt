@@ -16,6 +16,8 @@ import com.example.data.model.PlaylistWithTracks
 import com.example.data.model.RepeatModeOption
 import com.example.data.model.TrackSourceType
 import com.example.data.model.WatchedFolder
+import com.example.data.repository.YouTubeMusicRepository
+import com.example.data.repository.YouTubeSong
 import com.example.playback.PlaybackUiState
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -201,6 +203,91 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val idx = activeList.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
         if (activeList.isNotEmpty()) {
             playbackManager.playTracks(activeList, startIndex = idx)
+        }
+    }
+
+    fun playYouTubeSong(song: YouTubeSong, streamUrl: String, autoDownloadOffline: Boolean = true) {
+        val trackId = "yt_${song.url.hashCode().toString().replace("-", "n")}"
+        val track = TrackEntity(
+            id = trackId,
+            title = song.title,
+            artist = song.uploader,
+            album = "YouTube",
+            durationMs = song.duration * 1000L,
+            sourceType = TrackSourceType.IMPORTED,
+            sourceUri = streamUrl,
+            coverArtPath = song.thumbnailUrl,
+            isOfflineAvailable = false,
+            fileSizeBytes = 0L,
+            addedAt = System.currentTimeMillis()
+        )
+        playbackManager.playTracks(listOf(track), startIndex = 0)
+
+        if (autoDownloadOffline) {
+            viewModelScope.launch {
+                runCatching {
+                    val saved = repository.saveYouTubeTrack(song, streamUrl, downloadOffline = true)
+                    refreshOfflineBytes()
+                    if (saved.isOfflineAvailable) {
+                        _events.emit(UiMessageEvent(R.string.yt_download_success, formatArg = song.title))
+                    }
+                }
+            }
+        }
+    }
+
+    fun downloadYouTubeSong(
+        song: YouTubeSong,
+        streamUrl: String? = null,
+        onFinished: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            try {
+                val realStreamUrl = streamUrl ?: YouTubeMusicRepository().getAudioStreamUrl(song.url)
+                if (realStreamUrl == null) {
+                    onFinished?.invoke(false)
+                    _events.emit(UiMessageEvent(R.string.yt_download_failed))
+                    return@launch
+                }
+                val saved = repository.saveYouTubeTrack(song, realStreamUrl, downloadOffline = true)
+                refreshOfflineBytes()
+                val success = saved.isOfflineAvailable
+                onFinished?.invoke(success)
+                if (success) {
+                    _events.emit(UiMessageEvent(R.string.yt_download_success, formatArg = song.title))
+                } else {
+                    _events.emit(UiMessageEvent(R.string.yt_download_failed))
+                }
+            } catch (e: Exception) {
+                onFinished?.invoke(false)
+                _events.emit(UiMessageEvent(R.string.yt_download_failed))
+            }
+        }
+    }
+
+    fun downloadMultipleYouTubeSongs(
+        songs: List<YouTubeSong>,
+        onProgress: (completed: Int, total: Int) -> Unit,
+        onFinished: (successCount: Int) -> Unit
+    ) {
+        viewModelScope.launch {
+            var successCount = 0
+            val ytRepo = YouTubeMusicRepository()
+            songs.forEachIndexed { index, song ->
+                try {
+                    val stream = ytRepo.getAudioStreamUrl(song.url)
+                    if (stream != null) {
+                        val saved = repository.saveYouTubeTrack(song, stream, downloadOffline = true)
+                        if (saved.isOfflineAvailable) successCount++
+                    }
+                } catch (_: Exception) {}
+                onProgress(index + 1, songs.size)
+            }
+            refreshOfflineBytes()
+            onFinished(successCount)
+            if (successCount > 0) {
+                _events.emit(UiMessageEvent(R.string.yt_download_multiple_success, formatInt = successCount))
+            }
         }
     }
 

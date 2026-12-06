@@ -59,6 +59,7 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
+    isCoreLibraryDesugaringEnabled = true
   }
   buildFeatures {
     compose = true
@@ -111,6 +112,11 @@ dependencies {
   implementation(libs.androidx.media3.session)
   implementation(libs.androidx.media3.common)
   implementation(libs.kotlinx.serialization.json)
+  implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.24.2")
+  implementation("com.github.TeamNewPipe.NewPipeExtractor:extractor:v0.24.2")
+  implementation("com.squareup.okhttp3:okhttp:4.12.0")
+  implementation("androidx.media3:media3-exoplayer:1.4.1")
+  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
   // Uncomment to use Firestore:

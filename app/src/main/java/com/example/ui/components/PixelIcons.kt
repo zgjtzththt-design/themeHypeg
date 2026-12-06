@@ -266,3 +266,33 @@ fun PixelDarkModeIcon(tint: Color, modifier: Modifier = Modifier) {
         drawRect(tint, Offset(3f * c, 2f * c), Size(6f * c, 8f * c))
     }
 }
+
+@Composable
+fun PixelYouTubeIcon(tint: Color, modifier: Modifier = Modifier) {
+    PixelIconCanvas(modifier = modifier, tint = tint) { c ->
+        drawRect(tint, Offset(1f * c, 3f * c), Size(10f * c, 6f * c))
+        drawRect(tint, Offset(4f * c, 5f * c), Size(4f * c, 2f * c))
+    }
+}
+
+@Composable
+fun PixelDownloadIcon(tint: Color, modifier: Modifier = Modifier) {
+    PixelIconCanvas(modifier = modifier, tint = tint) { c ->
+        drawRect(tint, Offset(5f * c, 2f * c), Size(2f * c, 5f * c))
+        drawRect(tint, Offset(3f * c, 6f * c), Size(6f * c, 1f * c))
+        drawRect(tint, Offset(4f * c, 7f * c), Size(4f * c, 1f * c))
+        drawRect(tint, Offset(5f * c, 8f * c), Size(2f * c, 1f * c))
+        drawRect(tint, Offset(2f * c, 10f * c), Size(8f * c, 1f * c))
+    }
+}
+
+@Composable
+fun PixelCheckIcon(tint: Color, modifier: Modifier = Modifier) {
+    PixelIconCanvas(modifier = modifier, tint = tint) { c ->
+        drawRect(tint, Offset(2f * c, 6f * c), Size(2f * c, 2f * c))
+        drawRect(tint, Offset(4f * c, 8f * c), Size(2f * c, 2f * c))
+        drawRect(tint, Offset(6f * c, 6f * c), Size(2f * c, 2f * c))
+        drawRect(tint, Offset(8f * c, 4f * c), Size(2f * c, 2f * c))
+        drawRect(tint, Offset(10f * c, 2f * c), Size(2f * c, 2f * c))
+    }
+}

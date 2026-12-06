@@ -6,8 +6,11 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
 
 data class ExtractedAudioMetadata(
     val title: String,
@@ -109,6 +112,61 @@ class OfflineFileManager(private val context: Context) {
                     targetFile.absolutePath to targetFile.length()
                 } else {
                     targetFile.delete()
+                    null
+                }
+            }.getOrNull()
+        }
+
+    suspend fun downloadUrlToOfflineFile(streamUrl: String, trackId: String): Pair<String, Long>? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val client = OkHttpClient.Builder()
+                    .connectTimeout(30, TimeUnit.SECONDS)
+                    .readTimeout(90, TimeUnit.SECONDS)
+                    .build()
+                val request = Request.Builder().url(streamUrl).build()
+                val response = client.newCall(request).execute()
+                if (!response.isSuccessful) return@runCatching null
+
+                val targetFile = File(offlineDir, "$trackId.m4a")
+                response.body?.byteStream()?.use { input ->
+                    FileOutputStream(targetFile).use { output ->
+                        input.copyTo(output, bufferSize = 32 * 1024)
+                    }
+                } ?: return@runCatching null
+
+                if (targetFile.exists() && targetFile.length() > 0L) {
+                    targetFile.absolutePath to targetFile.length()
+                } else {
+                    targetFile.delete()
+                    null
+                }
+            }.getOrNull()
+        }
+
+    suspend fun downloadCoverArtFromUrl(imageUrl: String, trackId: String): String? =
+        withContext(Dispatchers.IO) {
+            if (imageUrl.isBlank()) return@withContext null
+            runCatching {
+                val client = OkHttpClient.Builder()
+                    .connectTimeout(15, TimeUnit.SECONDS)
+                    .readTimeout(20, TimeUnit.SECONDS)
+                    .build()
+                val request = Request.Builder().url(imageUrl).build()
+                val response = client.newCall(request).execute()
+                if (!response.isSuccessful) return@runCatching null
+
+                val artFile = File(artDir, "$trackId.jpg")
+                response.body?.byteStream()?.use { input ->
+                    FileOutputStream(artFile).use { output ->
+                        input.copyTo(output)
+                    }
+                } ?: return@runCatching null
+
+                if (artFile.exists() && artFile.length() > 0L) {
+                    artFile.absolutePath
+                } else {
+                    artFile.delete()
                     null
                 }
             }.getOrNull()

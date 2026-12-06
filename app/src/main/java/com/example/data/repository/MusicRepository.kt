@@ -354,4 +354,58 @@ class MusicRepository(
         val reindexed = refs.mapIndexed { index, ref -> ref.copy(position = index) }
         dao.replacePlaylistTrackCrossRefs(reindexed)
     }
+
+    suspend fun saveYouTubeTrack(
+        song: YouTubeSong,
+        streamUrl: String,
+        downloadOffline: Boolean
+    ): TrackEntity = withContext(Dispatchers.IO) {
+        val trackId = "yt_${song.url.hashCode().toString().replace("-", "n")}"
+        val existing = dao.getTrackById(trackId)
+        if (existing != null && existing.isOfflineAvailable && existing.offlineFilePath != null) {
+            return@withContext existing
+        }
+
+        val localCover = offlineFileManager.downloadCoverArtFromUrl(song.thumbnailUrl, trackId)
+        var offlinePath: String? = existing?.offlineFilePath
+        var offlineBytes = existing?.fileSizeBytes ?: 0L
+        var isOffline = existing?.isOfflineAvailable ?: false
+
+        if (downloadOffline) {
+            val cached = offlineFileManager.downloadUrlToOfflineFile(streamUrl, trackId)
+            if (cached != null) {
+                offlinePath = cached.first
+                offlineBytes = cached.second
+                isOffline = true
+            }
+        }
+
+        val entity = TrackEntity(
+            id = trackId,
+            title = song.title,
+            artist = song.uploader,
+            album = "YouTube",
+            durationMs = song.duration * 1000L,
+            sourceType = TrackSourceType.IMPORTED,
+            sourceUri = streamUrl,
+            offlineFilePath = offlinePath,
+            isOfflineAvailable = isOffline,
+            fileSizeBytes = offlineBytes,
+            coverArtPath = localCover ?: song.thumbnailUrl,
+            bundledCoverResName = null,
+            accentColorIndex = (song.url.hashCode().mod(5) + 5) % 5,
+            isFavorite = existing?.isFavorite ?: false,
+            addedAt = existing?.addedAt ?: System.currentTimeMillis()
+        )
+        dao.insertTrack(entity)
+        entity
+    }
+
+    private val youtubeRepository by lazy { YouTubeMusicRepository() }
+
+    suspend fun searchSongs(query: String): List<YouTubeSong> =
+        youtubeRepository.searchSongs(query)
+
+    suspend fun getAudioStreamUrl(videoUrl: String): String? =
+        youtubeRepository.getAudioStreamUrl(videoUrl)
 }
