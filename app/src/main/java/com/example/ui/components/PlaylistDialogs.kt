@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,14 +48,9 @@ import com.example.R
 import com.example.data.local.PlaylistEntity
 import com.example.data.local.TrackEntity
 import com.example.data.model.PlaylistWithTracks
-import com.example.ui.theme.PixelAccentColors
-import com.example.ui.theme.PixelCardColors
-import com.example.ui.theme.PixelCoral
-import com.example.ui.theme.PixelCyan
-import com.example.ui.theme.PixelInk
-import com.example.ui.theme.PixelMint
-import com.example.ui.theme.PixelMutedText
-import com.example.ui.theme.PixelSurfaceCard
+import com.example.ui.theme.PixelTheme
+import com.example.ui.theme.PureBlack
+import com.example.ui.theme.PureWhite
 
 @Composable
 fun CreateOrEditPlaylistDialog(
@@ -60,6 +58,7 @@ fun CreateOrEditPlaylistDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, desc: String, iconIndex: Int, colorIndex: Int) -> Unit
 ) {
+    val colors = PixelTheme.colors
     var name by remember { mutableStateOf(existing?.name.orEmpty()) }
     var description by remember { mutableStateOf(existing?.description.orEmpty()) }
     var selectedIcon by remember { mutableIntStateOf(existing?.pixelIconIndex ?: 0) }
@@ -67,12 +66,12 @@ fun CreateOrEditPlaylistDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = PixelSurfaceCard,
+        containerColor = colors.surfaceCard,
         title = {
             Text(
                 text = stringResource(if (existing == null) R.string.new_playlist else R.string.edit_playlist),
                 style = MaterialTheme.typography.headlineSmall,
-                color = PixelInk
+                color = colors.ink
             )
         },
         text = {
@@ -98,7 +97,7 @@ fun CreateOrEditPlaylistDialog(
                 Text(
                     text = stringResource(R.string.playlist_icon_label),
                     style = MaterialTheme.typography.labelLarge,
-                    color = PixelInk
+                    color = colors.ink
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -107,19 +106,36 @@ fun CreateOrEditPlaylistDialog(
                     PlaylistPixelIcons.forEachIndexed { idx, iconVec ->
                         val isSelected = selectedIcon == idx
                         val shape = RoundedCornerShape(8.dp)
+                        val iconRecoil = rememberPixelRecoilState(enabled = true, pressedScale = 0.88f)
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
+                                .graphicsLayer {
+                                    scaleX = iconRecoil.scale
+                                    scaleY = iconRecoil.scale
+                                }
                                 .clip(shape)
-                                .background(if (isSelected) PixelCyan else PixelCardColors[1])
-                                .border(if (isSelected) 2.dp else 1.5.dp, PixelInk, shape)
-                                .clickable { selectedIcon = idx },
+                                .background(if (isSelected) colors.cyan else colors.folderSurface)
+                                .border(
+                                    width = if (isSelected) 2.dp else 1.5.dp,
+                                    color = if (isSelected && colors.isDark) colors.cyan else colors.border,
+                                    shape = shape
+                                )
+                                .clickable(
+                                    interactionSource = iconRecoil.interactionSource,
+                                    indication = ripple(),
+                                    onClick = { selectedIcon = idx }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = iconVec,
                                 contentDescription = null,
-                                tint = if (isSelected) PixelSurfaceCard else PixelInk,
+                                tint = when {
+                                    colors.isPureDark -> if (isSelected) PureBlack else PureWhite
+                                    isSelected -> Color.White
+                                    else -> colors.ink
+                                },
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -128,29 +144,42 @@ fun CreateOrEditPlaylistDialog(
                 Text(
                     text = stringResource(R.string.playlist_color_label),
                     style = MaterialTheme.typography.labelLarge,
-                    color = PixelInk
+                    color = colors.ink
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    PixelAccentColors.forEachIndexed { idx, accentColor ->
+                    colors.accentColors.forEachIndexed { idx, accentColor ->
                         val isSelected = selectedColor == idx
                         val shape = RoundedCornerShape(8.dp)
+                        val colorRecoil = rememberPixelRecoilState(enabled = true, pressedScale = 0.88f)
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
+                                .graphicsLayer {
+                                    scaleX = colorRecoil.scale
+                                    scaleY = colorRecoil.scale
+                                }
                                 .clip(shape)
                                 .background(accentColor)
-                                .border(if (isSelected) 2.5.dp else 1.5.dp, PixelInk, shape)
-                                .clickable { selectedColor = idx },
+                                .border(
+                                    width = if (isSelected) 2.5.dp else 1.5.dp,
+                                    color = if (isSelected) colors.cyan else colors.border,
+                                    shape = shape
+                                )
+                                .clickable(
+                                    interactionSource = colorRecoil.interactionSource,
+                                    indication = ripple(),
+                                    onClick = { selectedColor = idx }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             if (isSelected) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = null,
-                                    tint = PixelInk,
+                                    tint = colors.ink,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -164,13 +193,13 @@ fun CreateOrEditPlaylistDialog(
                 text = stringResource(if (existing == null) R.string.btn_create else R.string.btn_save),
                 enabled = name.isNotBlank(),
                 onClick = { onConfirm(name, description, selectedIcon, selectedColor) },
-                containerColor = PixelCoral,
+                containerColor = colors.coral,
                 modifier = Modifier.testTag("playlist_confirm_btn")
             )
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.btn_cancel), color = PixelMutedText)
+                Text(stringResource(R.string.btn_cancel), color = colors.mutedText)
             }
         }
     )
@@ -184,20 +213,21 @@ fun AddToPlaylistDialog(
     onSelectPlaylist: (PlaylistWithTracks) -> Unit,
     onCreateNewWithTrack: () -> Unit
 ) {
+    val colors = PixelTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = PixelSurfaceCard,
+        containerColor = colors.surfaceCard,
         title = {
             Column {
                 Text(
                     text = stringResource(R.string.add_to_playlist),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = PixelInk
+                    color = colors.ink
                 )
                 Text(
                     text = track.title,
                     style = MaterialTheme.typography.bodySmall,
-                    color = PixelMutedText,
+                    color = colors.mutedText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -209,7 +239,7 @@ fun AddToPlaylistDialog(
                     text = stringResource(R.string.new_playlist),
                     icon = Icons.Rounded.Add,
                     onClick = onCreateNewWithTrack,
-                    containerColor = PixelCyan,
+                    containerColor = colors.cyan,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -220,7 +250,7 @@ fun AddToPlaylistDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(playlists, key = { it.playlist.id }) { item ->
-                        val color = PixelCardColors[item.playlist.colorIndex.mod(PixelCardColors.size)]
+                        val color = colors.cardColors[item.playlist.colorIndex.mod(colors.cardColors.size)]
                         val alreadyIn = item.tracks.any { it.id == track.id }
                         PixelCard(
                             containerColor = color,
@@ -234,7 +264,7 @@ fun AddToPlaylistDialog(
                                 Icon(
                                     imageVector = playlistIconForIndex(item.playlist.pixelIconIndex),
                                     contentDescription = null,
-                                    tint = PixelInk,
+                                    tint = colors.ink,
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -242,21 +272,21 @@ fun AddToPlaylistDialog(
                                     Text(
                                         text = item.playlist.name,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = PixelInk,
+                                        color = colors.ink,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = stringResource(R.string.tracks_count_format, item.tracks.size),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = PixelMutedText
+                                        color = colors.mutedText
                                     )
                                 }
                                 if (alreadyIn) {
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
                                         contentDescription = null,
-                                        tint = PixelMint
+                                        tint = colors.mint
                                     )
                                 }
                             }
@@ -267,7 +297,7 @@ fun AddToPlaylistDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.btn_cancel), color = PixelMutedText)
+                Text(stringResource(R.string.btn_cancel), color = colors.mutedText)
             }
         }
     )
@@ -280,14 +310,15 @@ fun PickSongsForPlaylistDialog(
     onDismiss: () -> Unit,
     onToggleTrackInPlaylist: (track: TrackEntity, isCurrentlyInPlaylist: Boolean) -> Unit
 ) {
+    val colors = PixelTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = PixelSurfaceCard,
+        containerColor = colors.surfaceCard,
         title = {
             Text(
                 text = stringResource(R.string.add_songs),
                 style = MaterialTheme.typography.headlineSmall,
-                color = PixelInk
+                color = colors.ink
             )
         },
         text = {
@@ -299,13 +330,35 @@ fun PickSongsForPlaylistDialog(
             ) {
                 items(allTracks, key = { it.id }) { track ->
                     val inPlaylist = track.id in existingTrackIds
+                    val rowRecoil = rememberPixelRecoilState(enabled = true, pressedScale = 0.96f)
+                    val rowBg = when {
+                        colors.isPureDark -> if (inPlaylist) PureWhite else PureBlack
+                        inPlaylist -> colors.cyanLight
+                        else -> colors.surfaceCard
+                    }
+                    val rowFg = when {
+                        colors.isPureDark -> if (inPlaylist) PureBlack else PureWhite
+                        else -> colors.ink
+                    }
+                    val rowSub = when {
+                        colors.isPureDark -> if (inPlaylist) PureBlack else PureWhite
+                        else -> colors.mutedText
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .graphicsLayer {
+                                scaleX = rowRecoil.scale
+                                scaleY = rowRecoil.scale
+                            }
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (inPlaylist) PixelCardColors[0] else PixelSurfaceCard)
-                            .border(1.5.dp, PixelInk, RoundedCornerShape(8.dp))
-                            .clickable { onToggleTrackInPlaylist(track, inPlaylist) }
+                            .background(rowBg)
+                            .border(1.5.dp, colors.border, RoundedCornerShape(8.dp))
+                            .clickable(
+                                interactionSource = rowRecoil.interactionSource,
+                                indication = ripple(),
+                                onClick = { onToggleTrackInPlaylist(track, inPlaylist) }
+                            )
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -315,14 +368,14 @@ fun PickSongsForPlaylistDialog(
                             Text(
                                 text = track.title,
                                 style = MaterialTheme.typography.titleSmall,
-                                color = PixelInk,
+                                color = rowFg,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = track.artist,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = PixelMutedText,
+                                color = rowSub,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -330,7 +383,11 @@ fun PickSongsForPlaylistDialog(
                         Icon(
                             imageVector = if (inPlaylist) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                             contentDescription = null,
-                            tint = if (inPlaylist) PixelMint else PixelMutedText
+                            tint = when {
+                                colors.isPureDark -> rowFg
+                                inPlaylist -> colors.mint
+                                else -> colors.mutedText
+                            }
                         )
                     }
                 }
@@ -340,7 +397,7 @@ fun PickSongsForPlaylistDialog(
             PixelButton(
                 text = stringResource(R.string.btn_save),
                 onClick = onDismiss,
-                containerColor = PixelCyan
+                containerColor = colors.cyan
             )
         }
     )

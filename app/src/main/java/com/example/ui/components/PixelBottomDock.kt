@@ -14,7 +14,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,7 +38,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,11 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.TrackEntity
 import com.example.playback.PlaybackUiState
-import com.example.ui.theme.PixelCreamSurface
-import com.example.ui.theme.PixelCyanLight
-import com.example.ui.theme.PixelInk
-import com.example.ui.theme.PixelMutedText
-import com.example.ui.theme.PixelSkyBg
+import com.example.ui.theme.PixelTheme
 
 data class DockNavItem(
     val id: String,
@@ -79,7 +73,8 @@ fun PixelBottomDock(
     onSkipNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dockShape = RoundedCornerShape(14.dp)
+    val colors = PixelTheme.colors
+    val dockShape = RoundedCornerShape(16.dp)
     val shadowOffset = 3.dp
     val selectedIndex = navItems.indexOfFirst { it.selected }
 
@@ -88,11 +83,15 @@ fun PixelBottomDock(
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        PixelSkyBg.copy(alpha = 0.86f),
-                        PixelSkyBg
-                    )
+                    colors = if (colors.isPureDark) {
+                        listOf(Color.Transparent, colors.skyBg, colors.skyBg)
+                    } else {
+                        listOf(
+                            Color.Transparent,
+                            colors.skyBg.copy(alpha = 0.88f),
+                            colors.skyBg
+                        )
+                    }
                 )
             )
             .windowInsetsPadding(WindowInsets.navigationBars)
@@ -103,21 +102,20 @@ fun PixelBottomDock(
                 .fillMaxWidth()
                 .padding(end = shadowOffset, bottom = shadowOffset)
         ) {
-            // Hard cartoon pixel drop shadow matching PixelCard
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .offset(x = shadowOffset, y = shadowOffset)
                     .clip(dockShape)
-                    .background(PixelInk)
+                    .background(colors.shadow)
             )
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(dockShape)
-                    .background(PixelCreamSurface)
-                    .border(2.dp, PixelInk, dockShape)
+                    .background(colors.creamSurface)
+                    .border(2.dp, colors.border, dockShape)
             ) {
                 AnimatedVisibility(
                     visible = currentTrack != null,
@@ -133,7 +131,7 @@ fun PixelBottomDock(
                                 onTogglePlayPause = onTogglePlayPause,
                                 onSkipNext = onSkipNext
                             )
-                            HorizontalDivider(thickness = 2.dp, color = PixelInk)
+                            HorizontalDivider(thickness = 2.dp, color = colors.border)
                         }
                     }
                 }
@@ -146,7 +144,7 @@ fun PixelBottomDock(
                     val count = navItems.size.coerceAtLeast(1)
                     val gap = 4.dp
                     val tabWidth = (maxWidth - gap * (count - 1)) / count
-                    val tabShape = RoundedCornerShape(10.dp)
+                    val tabShape = RoundedCornerShape(11.dp)
 
                     if (selectedIndex >= 0) {
                         val indicatorX by animateDpAsState(
@@ -163,8 +161,12 @@ fun PixelBottomDock(
                                 .width(tabWidth)
                                 .height(54.dp)
                                 .clip(tabShape)
-                                .background(PixelCyanLight)
-                                .border(1.5.dp, PixelInk, tabShape)
+                                .background(colors.cyanLight)
+                                .border(
+                                    width = 1.5.dp,
+                                    color = if (colors.isDark) colors.cyan else colors.border,
+                                    shape = tabShape
+                                )
                         )
                     }
 
@@ -191,8 +193,9 @@ private fun PixelDockTabItem(
     item: DockNavItem,
     modifier: Modifier = Modifier
 ) {
-    val tabShape = RoundedCornerShape(10.dp)
-    val interactionSource = remember { MutableInteractionSource() }
+    val colors = PixelTheme.colors
+    val tabShape = RoundedCornerShape(11.dp)
+    val recoil = rememberPixelRecoilState(enabled = true, pressedScale = 0.90f)
     val iconScale by animateFloatAsState(
         targetValue = if (item.selected) 1.14f else 1.0f,
         animationSpec = spring(
@@ -202,7 +205,12 @@ private fun PixelDockTabItem(
         label = "dock_icon_scale"
     )
     val tintColor by animateColorAsState(
-        targetValue = if (item.selected) PixelInk else PixelMutedText,
+        targetValue = when {
+            colors.isPureDark -> if (item.selected) colors.onAccent else colors.ink
+            item.selected && colors.isDark -> colors.cyan
+            item.selected -> colors.ink
+            else -> colors.mutedText
+        },
         animationSpec = tween(durationMillis = 180),
         label = "dock_item_tint"
     )
@@ -210,11 +218,15 @@ private fun PixelDockTabItem(
     Column(
         modifier = modifier
             .testTag(item.testTag)
+            .graphicsLayer {
+                scaleX = recoil.scale
+                scaleY = recoil.scale
+            }
             .minimumInteractiveComponentSize()
             .height(54.dp)
             .clip(tabShape)
             .clickable(
-                interactionSource = interactionSource,
+                interactionSource = recoil.interactionSource,
                 indication = ripple(),
                 onClick = item.onClick
             )

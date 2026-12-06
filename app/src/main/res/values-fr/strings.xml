@@ -104,4 +104,27 @@
 
     <!-- Notification Channel -->
     <string name="playback_channel_name">Lecture Audio</string>
+
+    <!-- Appearance & Theme -->
+    <string name="appearance_section">Apparence et Thème</string>
+    <string name="appearance_desc">Choisissez Clair, Sombre, Noir Pur (Noir &amp; Blanc) ou Système</string>
+    <string name="theme_system">Système</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="theme_pure_dark">Noir Pur</string>
+    <string name="cd_toggle_theme">Basculer le thème clair ou sombre</string>
+
+    <!-- Auto Local Folder Sync -->
+    <string name="auto_sync_section">Ajout auto. de musiques locales</string>
+    <string name="auto_sync_desc">Liez des dossiers pour importer automatiquement les nouveaux titres</string>
+    <string name="auto_sync_toggle_title">Analyse auto. à l’ouverture</string>
+    <string name="auto_sync_toggle_desc">Vérifier automatiquement les nouveaux fichiers audio dans vos dossiers</string>
+    <string name="add_watched_folder">Lier un dossier</string>
+    <string name="sync_folders_now">Synchroniser</string>
+    <string name="no_watched_folders">Aucun dossier lié. Liez votre dossier Musique pour importer automatiquement.</string>
+    <string name="folder_linked_msg">Dossier lié et synchronisé : %1$s</string>
+    <string name="folder_removed_msg">Dossier dissocié</string>
+    <string name="sync_up_to_date_msg">Tous les dossiers sont à jour</string>
+    <string name="syncing_folders">Analyse des dossiers locaux…</string>
+    <string name="remove_folder_cd">Retirer le dossier</string>
 </resources>

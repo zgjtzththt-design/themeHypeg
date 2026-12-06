@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -40,14 +41,8 @@ import com.example.ui.components.PixelCard
 import com.example.ui.components.PixelIconButton
 import com.example.ui.components.formatDurationMs
 import com.example.ui.components.playlistIconForIndex
-import com.example.ui.theme.NeutralFolderSurface
-import com.example.ui.theme.PixelCardColors
-import com.example.ui.theme.PixelCoral
-import com.example.ui.theme.PixelCyan
 import com.example.ui.theme.PixelInk
-import com.example.ui.theme.PixelMintLight
-import com.example.ui.theme.PixelMutedText
-import com.example.ui.theme.PixelSurfaceCard
+import com.example.ui.theme.PixelTheme
 import com.example.ui.theme.PixelTimerTextStyle
 
 @Composable
@@ -58,6 +53,8 @@ fun PlaylistsScreen(
     onPlayPlaylist: (PlaylistWithTracks) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = PixelTheme.colors
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -72,14 +69,15 @@ fun PlaylistsScreen(
             Text(
                 text = stringResource(R.string.playlists_title),
                 style = MaterialTheme.typography.headlineSmall,
-                color = PixelInk,
+                color = colors.ink,
                 modifier = Modifier.weight(1f)
             )
             PixelButton(
                 text = stringResource(R.string.new_playlist),
                 icon = Icons.Rounded.Add,
                 onClick = onCreatePlaylistClick,
-                containerColor = PixelCyan,
+                containerColor = colors.cyan,
+                contentColor = Color.White,
                 modifier = Modifier.testTag("create_playlist_btn")
             )
         }
@@ -89,7 +87,7 @@ fun PlaylistsScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                PixelCard(containerColor = PixelSurfaceCard) {
+                PixelCard(containerColor = colors.surfaceCard) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -99,27 +97,27 @@ fun PlaylistsScreen(
                             modifier = Modifier
                                 .size(76.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(NeutralFolderSurface)
-                                .border(2.dp, PixelInk, RoundedCornerShape(12.dp)),
+                                .background(colors.folderSurface)
+                                .border(2.dp, colors.border, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.FolderOpen,
                                 contentDescription = stringResource(R.string.empty_playlists_title),
-                                tint = PixelInk,
+                                tint = colors.ink,
                                 modifier = Modifier.size(38.dp)
                             )
                         }
                         Text(
                             text = stringResource(R.string.empty_playlists_title),
                             style = MaterialTheme.typography.titleMedium,
-                            color = PixelInk,
+                            color = colors.ink,
                             textAlign = TextAlign.Center
                         )
                         Text(
                             text = stringResource(R.string.empty_playlists_desc),
                             style = MaterialTheme.typography.bodySmall,
-                            color = PixelMutedText,
+                            color = colors.mutedText,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -134,7 +132,7 @@ fun PlaylistsScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(state.playlists, key = { it.playlist.id }) { item ->
-                    val cardBg = PixelCardColors[item.playlist.colorIndex.mod(PixelCardColors.size)]
+                    val cardBg = colors.cardColors[item.playlist.colorIndex.mod(colors.cardColors.size)]
                     PixelCard(
                         containerColor = cardBg,
                         onClick = { onOpenPlaylist(item.playlist.id) },
@@ -153,14 +151,14 @@ fun PlaylistsScreen(
                                     modifier = Modifier
                                         .size(42.dp)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(NeutralFolderSurface)
-                                        .border(1.5.dp, PixelInk, RoundedCornerShape(8.dp)),
+                                        .background(colors.folderSurface)
+                                        .border(1.5.dp, colors.border, RoundedCornerShape(8.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = playlistIconForIndex(item.playlist.pixelIconIndex),
                                         contentDescription = null,
-                                        tint = PixelInk,
+                                        tint = colors.ink,
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
@@ -169,8 +167,8 @@ fun PlaylistsScreen(
                                         icon = Icons.Rounded.PlayArrow,
                                         contentDescription = stringResource(R.string.cd_play),
                                         onClick = { onPlayPlaylist(item) },
-                                        containerColor = PixelCoral,
-                                        iconTint = PixelSurfaceCard,
+                                        containerColor = colors.coral,
+                                        iconTint = Color.White,
                                         size = 40.dp
                                     )
                                 }
@@ -179,7 +177,7 @@ fun PlaylistsScreen(
                             Text(
                                 text = item.playlist.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = PixelInk,
+                                color = colors.ink,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -188,7 +186,7 @@ fun PlaylistsScreen(
                                 Text(
                                     text = item.playlist.description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = PixelMutedText,
+                                    color = colors.mutedText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -202,19 +200,20 @@ fun PlaylistsScreen(
                                 Text(
                                     text = stringResource(R.string.tracks_count_format, item.tracks.size),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = PixelInk
+                                    color = colors.ink
                                 )
                                 Text(
                                     text = formatDurationMs(item.totalDurationMs),
                                     style = PixelTimerTextStyle,
-                                    color = PixelMutedText
+                                    color = colors.mutedText
                                 )
                             }
 
                             if (item.allOfflineReady) {
                                 PixelBadge(
                                     text = stringResource(R.string.badge_offline_ready),
-                                    containerColor = PixelMintLight
+                                    containerColor = colors.mintLight,
+                                    contentColor = if (colors.isDark) colors.mint else PixelInk
                                 )
                             }
                         }

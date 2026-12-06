@@ -48,14 +48,11 @@ import com.example.ui.components.PixelButton
 import com.example.ui.components.PixelCard
 import com.example.ui.components.TrackRowCard
 import com.example.ui.components.playlistIconForIndex
-import com.example.ui.theme.PixelCardColors
-import com.example.ui.theme.PixelCoral
-import com.example.ui.theme.PixelCyan
+import com.example.ui.components.pureMonochromeColorFilter
 import com.example.ui.theme.PixelInk
-import com.example.ui.theme.PixelMintLight
-import com.example.ui.theme.PixelMutedText
-import com.example.ui.theme.PixelSurfaceCard
-import com.example.ui.theme.PixelYellow
+import com.example.ui.theme.PixelTheme
+import com.example.ui.theme.PureBlack
+import com.example.ui.theme.PureWhite
 
 @Composable
 fun HomeScreen(
@@ -69,6 +66,7 @@ fun HomeScreen(
     onAddToPlaylist: (TrackEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = PixelTheme.colors
     val bundled = state.visibleTracks.filter { it.sourceType == TrackSourceType.BUNDLED }
     val imported = state.visibleTracks.filter { it.sourceType == TrackSourceType.IMPORTED }
 
@@ -77,22 +75,22 @@ fun HomeScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Hero Pixel Arcade Banner
         item {
             PixelCard(
-                containerColor = PixelSurfaceCard,
+                containerColor = colors.surfaceCard,
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(168.dp)
+                            .height(176.dp)
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_hero_pixel_arcade_1796560329046),
                             contentDescription = stringResource(R.string.hero_title),
                             contentScale = ContentScale.Crop,
+                            colorFilter = if (colors.isPureDark) pureMonochromeColorFilter() else null,
                             modifier = Modifier.fillMaxSize()
                         )
                         Box(
@@ -100,13 +98,43 @@ fun HomeScreen(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            PixelInk.copy(alpha = 0.72f)
-                                        )
+                                        colors = if (colors.isPureDark) {
+                                            listOf(
+                                                Color.Transparent,
+                                                PureBlack.copy(alpha = 0.85f),
+                                                PureBlack
+                                            )
+                                        } else {
+                                            listOf(
+                                                Color.Black.copy(alpha = 0.14f),
+                                                Color(0xFF0E1624).copy(alpha = 0.84f)
+                                            )
+                                        }
                                     )
                                 )
                         )
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PixelBadge(
+                                text = stringResource(R.string.tracks_count_format, state.visibleTracks.size),
+                                containerColor = if (colors.isPureDark) PureBlack else colors.surfaceCard.copy(alpha = 0.92f),
+                                contentColor = colors.ink
+                            )
+                            PixelBadge(
+                                text = "${state.offlineReadyCount} ${stringResource(R.string.badge_offline_ready)}",
+                                containerColor = colors.mintLight,
+                                contentColor = when {
+                                    colors.isPureDark -> PureBlack
+                                    colors.isDark -> colors.mint
+                                    else -> PixelInk
+                                }
+                            )
+                        }
+
                         Column(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
@@ -114,19 +142,20 @@ fun HomeScreen(
                         ) {
                             PixelBadge(
                                 text = stringResource(R.string.tagline_arcade),
-                                containerColor = PixelYellow
+                                containerColor = colors.yellow,
+                                contentColor = if (colors.isPureDark) PureBlack else PixelInk
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = stringResource(R.string.hero_title),
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = PixelSurfaceCard,
+                                color = Color.White,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = stringResource(R.string.hero_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = PixelSurfaceCard.copy(alpha = 0.9f)
+                                color = if (colors.isPureDark) PureWhite else Color.White.copy(alpha = 0.9f)
                             )
                         }
                     }
@@ -142,7 +171,8 @@ fun HomeScreen(
                             icon = Icons.Rounded.PlayArrow,
                             onClick = onPlayAll,
                             enabled = state.visibleTracks.isNotEmpty(),
-                            containerColor = PixelCoral,
+                            containerColor = colors.coral,
+                            contentColor = Color.White,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("home_play_all_btn")
@@ -151,7 +181,8 @@ fun HomeScreen(
                             text = stringResource(R.string.btn_import_audio),
                             icon = Icons.Rounded.AddCircleOutline,
                             onClick = onImportAudio,
-                            containerColor = PixelCyan,
+                            containerColor = colors.cyan,
+                            contentColor = Color.White,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("home_import_audio_btn")
@@ -161,14 +192,13 @@ fun HomeScreen(
             }
         }
 
-        // Quick Playlists Carousel
         if (state.playlists.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = stringResource(R.string.section_quick_playlists),
                         style = MaterialTheme.typography.titleLarge,
-                        color = PixelInk
+                        color = colors.ink
                     )
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -184,13 +214,12 @@ fun HomeScreen(
             }
         }
 
-        // Imported Tracks if any
         if (imported.isNotEmpty()) {
             item {
                 Text(
                     text = stringResource(R.string.section_recent_tracks),
                     style = MaterialTheme.typography.titleLarge,
-                    color = PixelInk
+                    color = colors.ink
                 )
             }
             items(imported.take(5), key = { "imp_${it.id}" }) { track ->
@@ -206,13 +235,12 @@ fun HomeScreen(
             }
         }
 
-        // Bundled Pixel Originals
         if (bundled.isNotEmpty()) {
             item {
                 Text(
                     text = stringResource(R.string.section_bundled_tracks),
                     style = MaterialTheme.typography.titleLarge,
-                    color = PixelInk
+                    color = colors.ink
                 )
             }
             items(bundled, key = { "bnd_${it.id}" }) { track ->
@@ -237,7 +265,8 @@ private fun QuickPlaylistCard(
     item: PlaylistWithTracks,
     onClick: () -> Unit
 ) {
-    val bgColor = PixelCardColors[item.playlist.colorIndex.mod(PixelCardColors.size)]
+    val colors = PixelTheme.colors
+    val bgColor = colors.cardColors[item.playlist.colorIndex.mod(colors.cardColors.size)]
     PixelCard(
         containerColor = bgColor,
         onClick = onClick,
@@ -255,35 +284,36 @@ private fun QuickPlaylistCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(com.example.ui.theme.NeutralFolderSurface)
-                        .border(1.5.dp, PixelInk, RoundedCornerShape(8.dp)),
+                        .background(colors.folderSurface)
+                        .border(1.5.dp, colors.border, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = playlistIconForIndex(item.playlist.pixelIconIndex),
                         contentDescription = null,
-                        tint = PixelInk,
+                        tint = colors.ink,
                         modifier = Modifier.size(20.dp)
                     )
                 }
                 if (item.allOfflineReady) {
                     PixelBadge(
                         text = stringResource(R.string.badge_offline_ready),
-                        containerColor = PixelMintLight
+                        containerColor = colors.mintLight,
+                        contentColor = if (colors.isDark) colors.mint else PixelInk
                     )
                 }
             }
             Text(
                 text = item.playlist.name,
                 style = MaterialTheme.typography.titleMedium,
-                color = PixelInk,
+                color = colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = stringResource(R.string.tracks_count_format, item.tracks.size),
                 style = MaterialTheme.typography.bodySmall,
-                color = PixelMutedText
+                color = colors.mutedText
             )
         }
     }

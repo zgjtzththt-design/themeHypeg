@@ -2,11 +2,25 @@ package com.example.data.model
 
 import com.example.data.local.PlaylistEntity
 import com.example.data.local.TrackEntity
+import kotlinx.serialization.Serializable
 
 enum class TrackSourceType {
     BUNDLED,
     IMPORTED
 }
+
+enum class AppThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+    PURE_DARK
+}
+
+@Serializable
+data class WatchedFolder(
+    val uri: String,
+    val displayName: String
+)
 
 enum class AppLanguage(
     val code: String,

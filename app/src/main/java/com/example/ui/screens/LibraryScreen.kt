@@ -22,8 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,25 +38,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.ripple
 import com.example.R
 import com.example.data.local.TrackEntity
 import com.example.data.model.LibraryFilter
 import com.example.ui.MainUiState
 import com.example.ui.components.PixelButton
 import com.example.ui.components.PixelCard
+import com.example.ui.components.PixelIconButton
 import com.example.ui.components.TrackRowCard
-import com.example.ui.theme.NeutralFolderSurface
-import com.example.ui.theme.PixelCoral
-import com.example.ui.theme.PixelCyan
-import com.example.ui.theme.PixelCyanLight
+import com.example.ui.components.rememberPixelRecoilState
 import com.example.ui.theme.PixelInk
-import com.example.ui.theme.PixelMutedText
-import com.example.ui.theme.PixelSurfaceCard
-import com.example.ui.theme.PixelYellow
+import com.example.ui.theme.PixelTheme
+import com.example.ui.theme.PureBlack
+import com.example.ui.theme.PureWhite
 
 @Composable
 fun LibraryScreen(
@@ -62,6 +65,8 @@ fun LibraryScreen(
     onSearchChange: (String) -> Unit,
     onFilterChange: (LibraryFilter) -> Unit,
     onImportAudio: () -> Unit,
+    onLinkFolder: () -> Unit,
+    onSyncFoldersNow: () -> Unit,
     onPlayTrack: (TrackEntity, List<TrackEntity>) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onToggleOffline: (TrackEntity) -> Unit,
@@ -69,6 +74,8 @@ fun LibraryScreen(
     onDeleteTrack: (TrackEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = PixelTheme.colors
+
     Column(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -84,24 +91,31 @@ fun LibraryScreen(
                 OutlinedTextField(
                     value = state.searchQuery,
                     onValueChange = onSearchChange,
-                    placeholder = { Text(stringResource(R.string.search_tracks_hint)) },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.search_tracks_hint),
+                            color = colors.mutedText
+                        )
+                    },
                     leadingIcon = {
-                        Icon(Icons.Rounded.Search, contentDescription = null, tint = PixelInk)
+                        Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.ink)
                     },
                     trailingIcon = {
                         if (state.searchQuery.isNotEmpty()) {
                             IconButton(onClick = { onSearchChange("") }) {
-                                Icon(Icons.Rounded.Clear, contentDescription = null, tint = PixelMutedText)
+                                Icon(Icons.Rounded.Clear, contentDescription = null, tint = colors.mutedText)
                             }
                         }
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PixelInk,
-                        unfocusedBorderColor = PixelInk,
-                        focusedContainerColor = PixelSurfaceCard,
-                        unfocusedContainerColor = PixelSurfaceCard
+                        focusedBorderColor = colors.cyan,
+                        unfocusedBorderColor = colors.border,
+                        focusedContainerColor = colors.surfaceCard,
+                        unfocusedContainerColor = colors.surfaceCard,
+                        focusedTextColor = colors.ink,
+                        unfocusedTextColor = colors.ink
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -142,30 +156,60 @@ fun LibraryScreen(
                 )
             }
 
-            PixelButton(
-                text = stringResource(R.string.btn_import_audio),
-                icon = Icons.Rounded.AddCircleOutline,
-                onClick = onImportAudio,
-                containerColor = PixelCoral,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("library_import_btn")
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PixelButton(
+                    text = stringResource(R.string.btn_import_audio),
+                    icon = Icons.Rounded.AddCircleOutline,
+                    onClick = onImportAudio,
+                    containerColor = colors.coral,
+                    contentColor = Color.White,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("library_import_btn")
+                )
+                PixelButton(
+                    text = stringResource(R.string.add_watched_folder),
+                    icon = Icons.Rounded.CreateNewFolder,
+                    onClick = onLinkFolder,
+                    containerColor = colors.cyan,
+                    contentColor = Color.White,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("library_link_folder_btn")
+                )
+                if (state.watchedFolders.isNotEmpty()) {
+                    PixelIconButton(
+                        icon = Icons.Rounded.Sync,
+                        contentDescription = stringResource(R.string.sync_folders_now),
+                        onClick = onSyncFoldersNow,
+                        containerColor = colors.mintLight,
+                        iconTint = if (colors.isDark) colors.mint else PixelInk,
+                        size = 48.dp,
+                        modifier = Modifier.testTag("library_sync_now_btn")
+                    )
+                }
+            }
 
-            if (state.isImporting) {
+            if (state.isImporting || state.isSyncingFolders) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
-                        color = PixelCyan,
+                        color = colors.cyan,
                         strokeWidth = 2.5.dp
                     )
                     Text(
-                        text = stringResource(R.string.btn_import_audio),
+                        text = stringResource(
+                            if (state.isSyncingFolders) R.string.syncing_folders else R.string.btn_import_audio
+                        ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = PixelMutedText
+                        color = colors.mutedText
                     )
                 }
             }
@@ -178,7 +222,7 @@ fun LibraryScreen(
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                PixelCard(containerColor = PixelSurfaceCard) {
+                PixelCard(containerColor = colors.surfaceCard) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -188,27 +232,27 @@ fun LibraryScreen(
                             modifier = Modifier
                                 .size(76.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(NeutralFolderSurface)
-                                .border(2.dp, PixelInk, RoundedCornerShape(12.dp)),
+                                .background(colors.folderSurface)
+                                .border(2.dp, colors.border, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.LibraryMusic,
                                 contentDescription = stringResource(R.string.empty_library_title),
-                                tint = PixelInk,
+                                tint = colors.ink,
                                 modifier = Modifier.size(38.dp)
                             )
                         }
                         Text(
                             text = stringResource(R.string.empty_library_title),
                             style = MaterialTheme.typography.titleMedium,
-                            color = PixelInk,
+                            color = colors.ink,
                             textAlign = TextAlign.Center
                         )
                         Text(
                             text = stringResource(R.string.empty_library_desc),
                             style = MaterialTheme.typography.bodySmall,
-                            color = PixelMutedText,
+                            color = colors.mutedText,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -245,22 +289,42 @@ private fun FilterChipPixel(
     onClick: () -> Unit,
     tag: String
 ) {
+    val colors = PixelTheme.colors
+    val recoil = rememberPixelRecoilState(enabled = true, pressedScale = 0.91f)
     val shape = RoundedCornerShape(8.dp)
+    val chipBg = when {
+        colors.isPureDark -> if (selected) PureWhite else PureBlack
+        selected -> colors.yellow
+        else -> colors.cyanLight.copy(alpha = 0.7f)
+    }
+    val chipTextColor = when {
+        colors.isPureDark -> if (selected) PureBlack else PureWhite
+        selected -> PixelInk
+        else -> colors.ink
+    }
     Box(
         modifier = Modifier
             .testTag(tag)
+            .graphicsLayer {
+                scaleX = recoil.scale
+                scaleY = recoil.scale
+            }
             .minimumInteractiveComponentSize()
             .clip(shape)
-            .background(if (selected) PixelYellow else PixelCyanLight.copy(alpha = 0.5f))
-            .border(if (selected) 2.dp else 1.5.dp, PixelInk, shape)
-            .clickable(onClick = onClick)
+            .background(chipBg)
+            .border(if (selected) 2.dp else 1.5.dp, colors.border, shape)
+            .clickable(
+                interactionSource = recoil.interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = PixelInk
+            color = chipTextColor
         )
     }
 }

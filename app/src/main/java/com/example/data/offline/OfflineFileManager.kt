@@ -135,4 +135,87 @@ class OfflineFileManager(private val context: Context) {
     fun calculateTotalOfflineBytes(): Long {
         return offlineDir.listFiles()?.sumOf { it.length() } ?: 0L
     }
+
+    suspend fun resolveTreeDisplayName(treeUri: Uri): String = withContext(Dispatchers.IO) {
+        val docId = runCatching {
+            android.provider.DocumentsContract.getTreeDocumentId(treeUri)
+        }.getOrNull()
+
+        if (docId != null) {
+            val docUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+            val queriedName = runCatching {
+                context.contentResolver.query(
+                    docUri,
+                    arrayOf(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull()
+            if (!queriedName.isNullOrBlank()) return@withContext queriedName
+
+            val cleanSegment = docId.substringAfterLast(':').substringAfterLast('/')
+            if (cleanSegment.isNotBlank()) return@withContext cleanSegment
+        }
+        treeUri.lastPathSegment?.substringAfterLast(':')?.takeIf { it.isNotBlank() } ?: "Music"
+    }
+
+    suspend fun scanAudioUrisFromTree(treeUri: Uri, maxDepth: Int = 5): List<Uri> =
+        withContext(Dispatchers.IO) {
+            val discovered = mutableListOf<Uri>()
+            val audioExtensions = setOf("mp3", "wav", "m4a", "aac", "ogg", "flac", "opus", "wma")
+            val rootDocId = runCatching {
+                android.provider.DocumentsContract.getTreeDocumentId(treeUri)
+            }.getOrNull() ?: return@withContext emptyList()
+
+            val queue = ArrayDeque<Pair<String, Int>>()
+            val visited = HashSet<String>()
+            queue.add(rootDocId to 0)
+
+            val projection = arrayOf(
+                android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
+                android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                android.provider.DocumentsContract.Document.COLUMN_SIZE
+            )
+
+            while (queue.isNotEmpty()) {
+                val (docId, depth) = queue.removeFirst()
+                if (!visited.add(docId)) continue
+
+                val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+                runCatching {
+                    context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                        val idIdx = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                        val mimeIdx = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE)
+                        val nameIdx = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                        val sizeIdx = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_SIZE)
+
+                        while (cursor.moveToNext()) {
+                            val childId = if (idIdx >= 0) cursor.getString(idIdx) else continue
+                            val mime = if (mimeIdx >= 0) cursor.getString(mimeIdx).orEmpty() else ""
+                            val name = if (nameIdx >= 0) cursor.getString(nameIdx).orEmpty() else ""
+                            val size = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else -1L
+
+                            if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) {
+                                if (depth < maxDepth && !name.startsWith(".")) {
+                                    queue.add(childId to (depth + 1))
+                                }
+                            } else {
+                                val ext = name.substringAfterLast('.', "").lowercase()
+                                val isAudio = mime.startsWith("audio/") || ext in audioExtensions
+                                if (isAudio && size != 0L) {
+                                    discovered.add(
+                                        android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            discovered
+        }
 }

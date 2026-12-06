@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,10 +28,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -52,8 +54,10 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +68,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +84,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -90,6 +97,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
@@ -103,6 +112,8 @@ import androidx.navigation.toRoute
 import com.example.data.local.PlaylistEntity
 import com.example.data.local.TrackEntity
 import com.example.data.model.AppLanguage
+import com.example.data.model.AppThemeMode
+import com.example.ui.components.pureMonochromeColorFilter
 import com.example.ui.MainViewModel
 import com.example.ui.components.AddToPlaylistDialog
 import com.example.ui.components.CreateOrEditPlaylistDialog
@@ -112,6 +123,8 @@ import com.example.ui.components.OfflineModeTogglePill
 import com.example.ui.components.PickSongsForPlaylistDialog
 import com.example.ui.components.PixelBottomDock
 import com.example.ui.components.PixelEqualizerBars
+import com.example.ui.components.pixelAtmosphericBackground
+import com.example.ui.components.rememberPixelRecoilState
 import com.example.ui.navigation.HomeRoute
 import com.example.ui.navigation.LibraryRoute
 import com.example.ui.navigation.PlaylistDetailRoute
@@ -124,13 +137,8 @@ import com.example.ui.screens.PlaylistDetailScreen
 import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.PixelBeatTheme
-import com.example.ui.theme.PixelCreamSurface
-import com.example.ui.theme.PixelCyan
-import com.example.ui.theme.PixelCyanLight
-import com.example.ui.theme.PixelInk
-import com.example.ui.theme.PixelMutedText
-import com.example.ui.theme.PixelSkyBg
-import com.example.ui.theme.PixelSurfaceCard
+import com.example.ui.theme.PixelTheme
+import com.example.ui.theme.isThemeDark
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -138,8 +146,27 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            PixelBeatTheme {
-                PixelBeatRootApp()
+            val mainViewModel: MainViewModel = viewModel()
+            val state by mainViewModel.uiState.collectAsStateWithLifecycle()
+            val darkTheme = isThemeDark(state.themeMode)
+
+            LaunchedEffect(darkTheme) {
+                val style = if (darkTheme) {
+                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+
+            PixelBeatTheme(
+                darkTheme = darkTheme,
+                pureDark = state.themeMode == AppThemeMode.PURE_DARK
+            ) {
+                PixelBeatRootApp(
+                    viewModel = mainViewModel,
+                    isDarkTheme = darkTheme
+                )
             }
         }
     }
@@ -179,9 +206,11 @@ private fun routeOrder(destination: NavDestination?): Int = when {
 
 @Composable
 fun PixelBeatRootApp(
-    viewModel: MainViewModel = viewModel()
+    viewModel: MainViewModel = viewModel(),
+    isDarkTheme: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = PixelTheme.colors
     val baseContext = LocalContext.current
     val activityResultRegistryOwner = LocalActivityResultRegistryOwner.current
     val onBackPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
@@ -236,6 +265,18 @@ fun PixelBeatRootApp(
             }
         }
 
+        val folderPickerLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocumentTree()
+        ) { treeUri ->
+            if (treeUri != null) {
+                viewModel.linkWatchedFolder(treeUri)
+            }
+        }
+
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            viewModel.syncWatchedFolders(silent = true)
+        }
+
         val currentContext by rememberUpdatedState(LocalContext.current)
         LaunchedEffect(Unit) {
             viewModel.events.collect { event ->
@@ -270,17 +311,17 @@ fun PixelBeatRootApp(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(PixelSkyBg)
+                .pixelAtmosphericBackground()
         ) {
             val useNavigationRail = maxWidth >= 600.dp
 
             Row(modifier = Modifier.fillMaxSize()) {
                 if (useNavigationRail) {
                     NavigationRail(
-                        containerColor = PixelCreamSurface,
+                        containerColor = colors.creamSurface,
                         modifier = Modifier
                             .fillMaxHeight()
-                            .border(width = 2.dp, color = PixelInk)
+                            .border(width = 2.dp, color = colors.border)
                             .windowInsetsPadding(WindowInsets.statusBars)
                     ) {
                         Spacer(modifier = Modifier.size(12.dp))
@@ -310,11 +351,15 @@ fun PixelBeatRootApp(
                                     )
                                 },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = PixelInk,
-                                    selectedTextColor = PixelInk,
-                                    indicatorColor = PixelCyanLight,
-                                    unselectedIconColor = PixelMutedText,
-                                    unselectedTextColor = PixelMutedText
+                                    selectedIconColor = when {
+                                        colors.isPureDark -> colors.onAccent
+                                        colors.isDark -> colors.cyan
+                                        else -> colors.ink
+                                    },
+                                    selectedTextColor = colors.ink,
+                                    indicatorColor = colors.cyanLight,
+                                    unselectedIconColor = colors.mutedText,
+                                    unselectedTextColor = colors.mutedText
                                 ),
                                 modifier = Modifier.testTag(item.tag)
                             )
@@ -324,14 +369,16 @@ fun PixelBeatRootApp(
 
                 Scaffold(
                     modifier = Modifier.weight(1f),
-                    containerColor = PixelSkyBg,
+                    containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                     topBar = {
                         PixelTopHeader(
                             offlineModeOnly = state.offlineModeOnly,
+                            isDarkTheme = isDarkTheme,
                             hasActiveTrack = state.currentTrack != null,
                             isPlaying = state.playback.isPlaying,
+                            onToggleTheme = { viewModel.toggleQuickDarkMode(isDarkTheme) },
                             onToggleOfflineMode = { viewModel.toggleOfflineMode() }
                         )
                     },
@@ -463,6 +510,12 @@ fun PixelBeatRootApp(
                                     onImportAudio = {
                                         audioPickerLauncher.launch(arrayOf("audio/*"))
                                     },
+                                    onLinkFolder = {
+                                        folderPickerLauncher.launch(null)
+                                    },
+                                    onSyncFoldersNow = {
+                                        viewModel.syncWatchedFolders(silent = false)
+                                    },
                                     onPlayTrack = { track, list ->
                                         viewModel.playTrackFromList(track, list)
                                     },
@@ -531,9 +584,14 @@ fun PixelBeatRootApp(
                             composable<SettingsRoute> {
                                 SettingsScreen(
                                     state = state,
+                                    onSelectThemeMode = { viewModel.setThemeMode(it) },
                                     onSelectLanguage = { viewModel.setLanguage(it) },
                                     onToggleOfflineMode = { viewModel.toggleOfflineMode() },
                                     onToggleAutoSaveOffline = { viewModel.setAutoSaveOffline(it) },
+                                    onToggleAutoSyncFolders = { viewModel.setAutoSyncFolders(it) },
+                                    onLinkFolder = { folderPickerLauncher.launch(null) },
+                                    onSyncFoldersNow = { viewModel.syncWatchedFolders(silent = false) },
+                                    onRemoveFolder = { viewModel.removeWatchedFolder(it) },
                                     onClearOfflineCache = { viewModel.clearOfflineCache() }
                                 )
                             }
@@ -542,7 +600,6 @@ fun PixelBeatRootApp(
                 }
             }
 
-            // Full Player Animated Overlay
             AnimatedVisibility(
                 visible = isFullPlayerOpen && state.currentTrack != null,
                 enter = slideInVertically(initialOffsetY = { it }),
@@ -570,7 +627,6 @@ fun PixelBeatRootApp(
             }
         }
 
-        // Dialogs
         if (showCreatePlaylistDialog || editingPlaylist != null) {
             CreateOrEditPlaylistDialog(
                 existing = editingPlaylist,
@@ -646,11 +702,14 @@ fun PixelBeatRootApp(
 @Composable
 private fun PixelTopHeader(
     offlineModeOnly: Boolean,
+    isDarkTheme: Boolean,
     hasActiveTrack: Boolean,
     isPlaying: Boolean,
+    onToggleTheme: () -> Unit,
     onToggleOfflineMode: () -> Unit
 ) {
-    val headerShape = RoundedCornerShape(14.dp)
+    val colors = PixelTheme.colors
+    val headerShape = RoundedCornerShape(16.dp)
     val shadowOffset = 3.dp
 
     Box(
@@ -658,11 +717,15 @@ private fun PixelTopHeader(
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        PixelSkyBg,
-                        PixelSkyBg.copy(alpha = 0.9f),
-                        Color.Transparent
-                    )
+                    colors = if (colors.isPureDark) {
+                        listOf(colors.skyBg, colors.skyBg, Color.Transparent)
+                    } else {
+                        listOf(
+                            colors.skyBgGlow,
+                            colors.skyBg.copy(alpha = 0.9f),
+                            Color.Transparent
+                        )
+                    }
                 )
             )
             .windowInsetsPadding(WindowInsets.statusBars)
@@ -678,53 +741,101 @@ private fun PixelTopHeader(
                     .matchParentSize()
                     .offset(x = shadowOffset, y = shadowOffset)
                     .clip(headerShape)
-                    .background(PixelInk)
+                    .background(colors.shadow)
             )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(headerShape)
-                    .background(PixelCreamSurface)
-                    .border(2.dp, PixelInk, headerShape)
+                    .background(colors.creamSurface)
+                    .border(2.dp, colors.border, headerShape)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_pixelbeat_fg_1796560329093),
                         contentDescription = stringResource(R.string.app_name),
                         contentScale = ContentScale.Crop,
+                        colorFilter = if (colors.isPureDark) pureMonochromeColorFilter() else null,
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(34.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .border(2.dp, PixelInk, RoundedCornerShape(8.dp))
+                            .border(1.8.dp, colors.border, RoundedCornerShape(8.dp))
                     )
                     Text(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = PixelInk
+                        color = colors.ink
                     )
                     AnimatedVisibility(visible = hasActiveTrack) {
                         PixelEqualizerBars(
                             isPlaying = isPlaying,
                             barCount = 4,
                             modifier = Modifier
-                                .width(22.dp)
+                                .width(20.dp)
                                 .height(16.dp)
                         )
                     }
                 }
 
-                OfflineModeTogglePill(
-                    offlineModeOnly = offlineModeOnly,
-                    onToggle = onToggleOfflineMode
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val themeRecoil = rememberPixelRecoilState(enabled = true, pressedScale = 0.88f)
+                    val toggleBg = when {
+                        colors.isPureDark -> colors.ink
+                        isDarkTheme -> colors.cyanLight
+                        else -> colors.folderSurface
+                    }
+                    val toggleIconTint = when {
+                        colors.isPureDark -> colors.onAccent
+                        isDarkTheme -> colors.yellow
+                        else -> colors.ink
+                    }
+                    Box(
+                        modifier = Modifier
+                            .testTag("quick_theme_toggle")
+                            .graphicsLayer {
+                                scaleX = themeRecoil.scale
+                                scaleY = themeRecoil.scale
+                            }
+                            .minimumInteractiveComponentSize()
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(toggleBg)
+                            .border(
+                                width = 1.8.dp,
+                                color = if (isDarkTheme && !colors.isPureDark) colors.cyan else colors.border,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable(
+                                interactionSource = themeRecoil.interactionSource,
+                                indication = ripple(),
+                                onClick = onToggleTheme
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                            contentDescription = stringResource(R.string.cd_toggle_theme),
+                            tint = toggleIconTint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    OfflineModeTogglePill(
+                        offlineModeOnly = offlineModeOnly,
+                        onToggle = onToggleOfflineMode
+                    )
+                }
             }
         }
     }

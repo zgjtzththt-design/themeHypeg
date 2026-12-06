@@ -104,4 +104,27 @@
 
     <!-- Notification Channel -->
     <string name="playback_channel_name">Reproducción de Música</string>
+
+    <!-- Appearance & Theme -->
+    <string name="appearance_section">Apariencia y Tema</string>
+    <string name="appearance_desc">Elige Claro, Oscuro, Oscuro Puro (Blanco y Negro) o Sistema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="theme_pure_dark">Oscuro Puro</string>
+    <string name="cd_toggle_theme">Cambiar tema claro u oscuro</string>
+
+    <!-- Auto Local Folder Sync -->
+    <string name="auto_sync_section">Añadir música local automáticamente</string>
+    <string name="auto_sync_desc">Vincula carpetas del dispositivo para importar nuevas canciones</string>
+    <string name="auto_sync_toggle_title">Escanear al abrir la app</string>
+    <string name="auto_sync_toggle_desc">Buscar automáticamente nuevos archivos de audio en tus carpetas</string>
+    <string name="add_watched_folder">Vincular carpeta</string>
+    <string name="sync_folders_now">Sincronizar ahora</string>
+    <string name="no_watched_folders">Sin carpetas vinculadas. Vincula tu carpeta de Música para importar automáticamente.</string>
+    <string name="folder_linked_msg">Carpeta vinculada y sincronizada: %1$s</string>
+    <string name="folder_removed_msg">Carpeta desvinculada</string>
+    <string name="sync_up_to_date_msg">Las carpetas vinculadas están al día</string>
+    <string name="syncing_folders">Escaneando carpetas locales…</string>
+    <string name="remove_folder_cd">Quitar carpeta</string>
 </resources>

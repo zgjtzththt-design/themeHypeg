@@ -20,13 +20,15 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -35,13 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.TrackEntity
 import com.example.playback.PlaybackUiState
-import com.example.ui.theme.PixelCoral
-import com.example.ui.theme.PixelCreamSurface
-import com.example.ui.theme.PixelCyan
-import com.example.ui.theme.PixelInk
-import com.example.ui.theme.PixelMutedText
-import com.example.ui.theme.PixelSurfaceCard
-import com.example.ui.theme.PixelSurfaceTint
+import com.example.ui.theme.PixelTheme
 
 @Composable
 fun MiniPlayerContent(
@@ -52,6 +48,8 @@ fun MiniPlayerContent(
     onSkipNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = PixelTheme.colors
+    val barRecoil = rememberPixelRecoilState(enabled = true, pressedScale = 0.975f)
     val progress = if (playback.durationMs > 0L) {
         (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -62,7 +60,15 @@ fun MiniPlayerContent(
         modifier = modifier
             .fillMaxWidth()
             .testTag("mini_player_bar")
-            .clickable(onClick = onExpand)
+            .graphicsLayer {
+                scaleX = barRecoil.scale
+                scaleY = barRecoil.scale
+            }
+            .clickable(
+                interactionSource = barRecoil.interactionSource,
+                indication = ripple(),
+                onClick = onExpand
+            )
     ) {
         Row(
             modifier = Modifier
@@ -81,14 +87,14 @@ fun MiniPlayerContent(
                     text = track.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = PixelInk,
+                    color = colors.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = track.artist,
                     style = MaterialTheme.typography.bodySmall,
-                    color = PixelMutedText,
+                    color = colors.mutedText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -99,13 +105,13 @@ fun MiniPlayerContent(
                     if (playback.isPlaying) R.string.cd_pause else R.string.cd_play
                 ),
                 onClick = onTogglePlayPause,
-                containerColor = PixelCoral,
-                iconTint = PixelSurfaceCard,
+                containerColor = colors.coral,
+                iconTint = Color.White,
                 size = 42.dp,
                 modifier = Modifier.testTag("mini_player_play_pause")
             )
             Spacer(modifier = Modifier.width(2.dp))
-            IconButton(
+            PixelActionIconButton(
                 onClick = onSkipNext,
                 modifier = Modifier
                     .size(48.dp)
@@ -114,23 +120,11 @@ fun MiniPlayerContent(
                 Icon(
                     imageVector = Icons.Rounded.SkipNext,
                     contentDescription = stringResource(R.string.cd_next),
-                    tint = PixelInk
+                    tint = colors.ink
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .background(PixelSurfaceTint)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress)
-                    .height(4.dp)
-                    .background(PixelCyan)
-            )
-        }
+        PixelMiniProgressBar(progress = progress)
     }
 }
 
@@ -143,6 +137,7 @@ fun MiniPlayerBar(
     onSkipNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = PixelTheme.colors
     val shape = RoundedCornerShape(14.dp)
     val shadowOffset = 3.dp
 
@@ -163,14 +158,14 @@ fun MiniPlayerBar(
                     .matchParentSize()
                     .offset(x = shadowOffset, y = shadowOffset)
                     .clip(shape)
-                    .background(PixelInk)
+                    .background(colors.shadow)
             )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
-                    .background(PixelCreamSurface)
-                    .border(2.dp, PixelInk, shape)
+                    .background(colors.creamSurface)
+                    .border(2.dp, colors.border, shape)
             ) {
                 MiniPlayerContent(
                     track = track,

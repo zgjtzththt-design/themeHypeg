@@ -9,6 +9,7 @@ import com.example.data.local.PlaylistTrackCrossRef
 import com.example.data.local.TrackEntity
 import com.example.data.model.PlaylistWithTracks
 import com.example.data.model.TrackSourceType
+import com.example.data.model.WatchedFolder
 import com.example.data.offline.OfflineFileManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -207,6 +208,29 @@ class MusicRepository(
                 importedCount++
             }
             importedCount
+        }
+
+    suspend fun takeFolderPersistablePermissionAndName(treeUri: Uri): WatchedFolder {
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                treeUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        val displayName = offlineFileManager.resolveTreeDisplayName(treeUri)
+        return WatchedFolder(uri = treeUri.toString(), displayName = displayName)
+    }
+
+    suspend fun syncWatchedFolders(folders: List<WatchedFolder>, autoCacheOffline: Boolean): Int =
+        withContext(Dispatchers.IO) {
+            if (folders.isEmpty()) return@withContext 0
+            val discoveredUris = mutableListOf<Uri>()
+            for (folder in folders) {
+                val treeUri = runCatching { Uri.parse(folder.uri) }.getOrNull() ?: continue
+                discoveredUris.addAll(offlineFileManager.scanAudioUrisFromTree(treeUri))
+            }
+            if (discoveredUris.isEmpty()) return@withContext 0
+            importAudioUris(discoveredUris.distinctBy { it.toString() }, autoCacheOffline)
         }
 
     suspend fun saveTrackOffline(trackId: String): Boolean = withContext(Dispatchers.IO) {

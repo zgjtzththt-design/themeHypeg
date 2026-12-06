@@ -29,13 +29,13 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -44,23 +44,17 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.TrackEntity
 import com.example.data.model.PlaylistWithTracks
+import com.example.ui.components.PixelActionIconButton
 import com.example.ui.components.PixelArtwork
 import com.example.ui.components.PixelBadge
 import com.example.ui.components.PixelButton
 import com.example.ui.components.PixelCard
 import com.example.ui.components.formatDurationMs
 import com.example.ui.components.playlistIconForIndex
-import com.example.ui.theme.PixelCardColors
-import com.example.ui.theme.PixelCoral
-import com.example.ui.theme.PixelCyan
-import com.example.ui.theme.PixelCyanLight
 import com.example.ui.theme.PixelInk
-import com.example.ui.theme.PixelMint
-import com.example.ui.theme.PixelMintLight
-import com.example.ui.theme.PixelMutedText
-import com.example.ui.theme.PixelSurfaceCard
+import com.example.ui.theme.PixelTheme
 import com.example.ui.theme.PixelTimerTextStyle
-import com.example.ui.theme.PixelYellow
+import com.example.ui.theme.PureBlack
 
 @Composable
 fun PlaylistDetailScreen(
@@ -79,6 +73,8 @@ fun PlaylistDetailScreen(
     onRemoveTrack: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = PixelTheme.colors
+
     if (playlistWithTracks == null) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             PixelButton(
@@ -95,7 +91,7 @@ fun PlaylistDetailScreen(
     } else {
         playlistWithTracks.tracks
     }
-    val headerBg = PixelCardColors[playlist.colorIndex.mod(PixelCardColors.size)]
+    val headerBg = colors.cardColors[playlist.colorIndex.mod(colors.cardColors.size)]
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -107,36 +103,36 @@ fun PlaylistDetailScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
+                PixelActionIconButton(
                     onClick = onBack,
                     modifier = Modifier.testTag("playlist_detail_back")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(R.string.nav_playlists),
-                        tint = PixelInk
+                        tint = colors.ink
                     )
                 }
                 Text(
                     text = playlist.name,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = PixelInk,
+                    color = colors.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onEditPlaylist) {
+                PixelActionIconButton(onClick = onEditPlaylist) {
                     Icon(
                         imageVector = Icons.Rounded.Edit,
                         contentDescription = stringResource(R.string.edit_playlist),
-                        tint = PixelInk
+                        tint = colors.ink
                     )
                 }
-                IconButton(onClick = onDeletePlaylist) {
+                PixelActionIconButton(onClick = onDeletePlaylist) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
                         contentDescription = stringResource(R.string.delete_playlist),
-                        tint = PixelCoral
+                        tint = colors.coral
                     )
                 }
             }
@@ -153,14 +149,14 @@ fun PlaylistDetailScreen(
                             modifier = Modifier
                                 .size(56.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(com.example.ui.theme.NeutralFolderSurface)
-                                .border(1.5.dp, PixelInk, RoundedCornerShape(10.dp)),
+                                .background(colors.folderSurface)
+                                .border(1.5.dp, colors.border, RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = playlistIconForIndex(playlist.pixelIconIndex),
                                 contentDescription = null,
-                                tint = PixelInk,
+                                tint = colors.ink,
                                 modifier = Modifier.size(30.dp)
                             )
                         }
@@ -168,13 +164,13 @@ fun PlaylistDetailScreen(
                             Text(
                                 text = playlist.name,
                                 style = MaterialTheme.typography.titleLarge,
-                                color = PixelInk
+                                color = colors.ink
                             )
                             if (playlist.description.isNotBlank()) {
                                 Text(
                                     text = playlist.description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = PixelMutedText
+                                    color = colors.mutedText
                                 )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
@@ -185,17 +181,18 @@ fun PlaylistDetailScreen(
                                 Text(
                                     text = stringResource(R.string.tracks_count_format, tracks.size),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = PixelInk
+                                    color = colors.ink
                                 )
                                 Text(
                                     text = formatDurationMs(tracks.sumOf { it.durationMs }),
                                     style = PixelTimerTextStyle,
-                                    color = PixelMutedText
+                                    color = colors.mutedText
                                 )
                                 if (playlistWithTracks.allOfflineReady) {
                                     PixelBadge(
                                         text = stringResource(R.string.badge_offline_ready),
-                                        containerColor = PixelMintLight
+                                        containerColor = colors.mintLight,
+                                        contentColor = if (colors.isDark) colors.mint else PixelInk
                                     )
                                 }
                             }
@@ -211,7 +208,8 @@ fun PlaylistDetailScreen(
                             icon = Icons.Rounded.PlayArrow,
                             onClick = { onPlayAll(false) },
                             enabled = tracks.isNotEmpty(),
-                            containerColor = PixelCoral,
+                            containerColor = colors.coral,
+                            contentColor = Color.White,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("playlist_play_all_btn")
@@ -221,7 +219,8 @@ fun PlaylistDetailScreen(
                             icon = Icons.Rounded.Shuffle,
                             onClick = { onPlayAll(true) },
                             enabled = tracks.isNotEmpty(),
-                            containerColor = PixelCyan,
+                            containerColor = colors.cyan,
+                            contentColor = Color.White,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("playlist_shuffle_btn")
@@ -236,7 +235,7 @@ fun PlaylistDetailScreen(
                             text = stringResource(R.string.add_songs),
                             icon = Icons.Rounded.Add,
                             onClick = onAddSongsClick,
-                            containerColor = PixelYellow,
+                            containerColor = colors.yellow,
                             contentColor = PixelInk,
                             modifier = Modifier
                                 .weight(1f)
@@ -247,7 +246,7 @@ fun PlaylistDetailScreen(
                             icon = Icons.Rounded.CloudDone,
                             onClick = onSavePlaylistOffline,
                             enabled = tracks.isNotEmpty() && !playlistWithTracks.allOfflineReady,
-                            containerColor = PixelMint,
+                            containerColor = colors.mint,
                             contentColor = PixelInk,
                             modifier = Modifier
                                 .weight(1f)
@@ -260,11 +259,11 @@ fun PlaylistDetailScreen(
 
         if (tracks.isEmpty()) {
             item {
-                PixelCard(containerColor = PixelSurfaceCard) {
+                PixelCard(containerColor = colors.surfaceCard) {
                     Text(
                         text = stringResource(R.string.empty_playlist_tracks),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = PixelMutedText
+                        color = colors.mutedText
                     )
                 }
             }
@@ -272,7 +271,13 @@ fun PlaylistDetailScreen(
             itemsIndexed(tracks, key = { _, item -> item.id }) { index, track ->
                 val isCurrent = currentTrackId == track.id
                 PixelCard(
-                    containerColor = if (isCurrent) PixelCyanLight else PixelSurfaceCard,
+                    containerColor = when {
+                        colors.isPureDark -> PureBlack
+                        isCurrent -> colors.cyanLight
+                        else -> colors.surfaceCard
+                    },
+                    borderColor = if (isCurrent) colors.cyan else colors.border,
+                    borderWidth = if (colors.isPureDark && isCurrent) 3.dp else 2.dp,
                     onClick = { onPlayTrack(track, tracks) },
                     contentPadding = PaddingValues(10.dp)
                 ) {
@@ -283,7 +288,7 @@ fun PlaylistDetailScreen(
                         Text(
                             text = "%02d".format(index + 1),
                             style = PixelTimerTextStyle,
-                            color = PixelMutedText,
+                            color = colors.mutedText,
                             modifier = Modifier.width(26.dp)
                         )
                         PixelArtwork(
@@ -297,47 +302,55 @@ fun PlaylistDetailScreen(
                                 text = track.title,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = PixelInk,
+                                color = colors.ink,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${track.artist} • ${formatDurationMs(track.durationMs)}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = PixelMutedText,
+                                color = colors.mutedText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
 
                         if (!offlineModeOnly) {
-                            IconButton(
+                            PixelActionIconButton(
                                 onClick = { if (index > 0) onMoveTrack(index, index - 1) },
                                 enabled = index > 0
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = stringResource(R.string.move_up),
-                                    tint = if (index > 0) PixelInk else PixelMutedText.copy(alpha = 0.35f),
+                                    tint = when {
+                                        index > 0 -> colors.ink
+                                        colors.isPureDark -> PureBlack
+                                        else -> colors.mutedText.copy(alpha = 0.35f)
+                                    },
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
-                            IconButton(
+                            PixelActionIconButton(
                                 onClick = { if (index < tracks.lastIndex) onMoveTrack(index, index + 1) },
                                 enabled = index < tracks.lastIndex
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowDownward,
                                     contentDescription = stringResource(R.string.move_down),
-                                    tint = if (index < tracks.lastIndex) PixelInk else PixelMutedText.copy(alpha = 0.35f),
+                                    tint = when {
+                                        index < tracks.lastIndex -> colors.ink
+                                        colors.isPureDark -> PureBlack
+                                        else -> colors.mutedText.copy(alpha = 0.35f)
+                                    },
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
-                            IconButton(onClick = { onRemoveTrack(track.id) }) {
+                            PixelActionIconButton(onClick = { onRemoveTrack(track.id) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.RemoveCircleOutline,
                                     contentDescription = stringResource(R.string.remove_from_playlist),
-                                    tint = PixelCoral,
+                                    tint = colors.coral,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }

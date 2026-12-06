@@ -104,4 +104,27 @@
 
     <!-- Notification Channel -->
     <string name="playback_channel_name">Music Playback</string>
+
+    <!-- Appearance & Theme -->
+    <string name="appearance_section">Appearance &amp; Theme</string>
+    <string name="appearance_desc">Choose Light, Dark, Original Dark (Black &amp; White only), or System</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_pure_dark">Original Dark</string>
+    <string name="cd_toggle_theme">Switch light or dark theme</string>
+
+    <!-- Auto Local Folder Sync -->
+    <string name="auto_sync_section">Auto-Add Local Songs</string>
+    <string name="auto_sync_desc">Link device music folders to automatically import new songs</string>
+    <string name="auto_sync_toggle_title">Auto-scan on app open</string>
+    <string name="auto_sync_toggle_desc">Automatically check linked folders for new audio files</string>
+    <string name="add_watched_folder">Link Music Folder</string>
+    <string name="sync_folders_now">Sync Folders Now</string>
+    <string name="no_watched_folders">No folders linked yet. Link your Music or Downloads folder to auto-import songs.</string>
+    <string name="folder_linked_msg">Folder linked &amp; synced: %1$s</string>
+    <string name="folder_removed_msg">Folder unlinked</string>
+    <string name="sync_up_to_date_msg">All linked folders are up to date</string>
+    <string name="syncing_folders">Scanning local folders…</string>
+    <string name="remove_folder_cd">Remove folder</string>
 </resources>

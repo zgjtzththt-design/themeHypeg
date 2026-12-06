@@ -10,10 +10,12 @@ import com.example.R
 import com.example.data.local.PlaylistEntity
 import com.example.data.local.TrackEntity
 import com.example.data.model.AppLanguage
+import com.example.data.model.AppThemeMode
 import com.example.data.model.LibraryFilter
 import com.example.data.model.PlaylistWithTracks
 import com.example.data.model.RepeatModeOption
 import com.example.data.model.TrackSourceType
+import com.example.data.model.WatchedFolder
 import com.example.playback.PlaybackUiState
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -40,12 +43,16 @@ data class MainUiState(
     val currentTrack: TrackEntity? = null,
     val queueTracks: List<TrackEntity> = emptyList(),
     val language: AppLanguage = AppLanguage.ARABIC,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val offlineModeOnly: Boolean = false,
     val autoSaveOffline: Boolean = true,
+    val autoSyncFolders: Boolean = true,
+    val watchedFolders: List<WatchedFolder> = emptyList(),
     val offlineUsedBytes: Long = 0L,
     val searchQuery: String = "",
     val libraryFilter: LibraryFilter = LibraryFilter.ALL,
-    val isImporting: Boolean = false
+    val isImporting: Boolean = false,
+    val isSyncingFolders: Boolean = false
 ) {
     val offlineReadyCount: Int
         get() = allTracks.count { it.isOfflineAvailable }
@@ -61,6 +68,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val searchQueryFlow = MutableStateFlow("")
     private val libraryFilterFlow = MutableStateFlow(LibraryFilter.ALL)
     private val isImportingFlow = MutableStateFlow(false)
+    private val isSyncingFoldersFlow = MutableStateFlow(false)
     private val offlineBytesFlow = MutableStateFlow(0L)
 
     private val _events = MutableSharedFlow<UiMessageEvent>()
@@ -68,22 +76,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private data class PrefsBundle(
         val language: AppLanguage,
+        val themeMode: AppThemeMode,
         val offlineOnly: Boolean,
-        val autoSave: Boolean
+        val autoSave: Boolean,
+        val autoSyncFolders: Boolean,
+        val watchedFolders: List<WatchedFolder>
     )
 
     private val prefsBundleFlow = combine(
         prefs.languageFlow,
+        prefs.themeModeFlow,
         prefs.offlineModeOnlyFlow,
-        prefs.autoSaveOfflineFlow
-    ) { lang, offlineOnly, autoSave ->
-        PrefsBundle(lang, offlineOnly, autoSave)
+        prefs.autoSaveOfflineFlow,
+        combine(prefs.autoSyncFoldersFlow, prefs.watchedFoldersFlow) { autoSync, folders ->
+            autoSync to folders
+        }
+    ) { lang, themeMode, offlineOnly, autoSave, (autoSync, folders) ->
+        PrefsBundle(lang, themeMode, offlineOnly, autoSave, autoSync, folders)
     }
 
     private data class FilterBundle(
         val query: String,
         val filter: LibraryFilter,
         val isImporting: Boolean,
+        val isSyncingFolders: Boolean,
         val offlineBytes: Long
     )
 
@@ -91,9 +107,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         searchQueryFlow,
         libraryFilterFlow,
         isImportingFlow,
+        isSyncingFoldersFlow,
         offlineBytesFlow
-    ) { query, filter, importing, bytes ->
-        FilterBundle(query, filter, importing, bytes)
+    ) { query, filter, importing, syncing, bytes ->
+        FilterBundle(query, filter, importing, syncing, bytes)
     }
 
     val uiState: StateFlow<MainUiState> = combine(
@@ -137,12 +154,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             currentTrack = currentTrack,
             queueTracks = queueTracks,
             language = prefsBundle.language,
+            themeMode = prefsBundle.themeMode,
             offlineModeOnly = prefsBundle.offlineOnly,
             autoSaveOffline = prefsBundle.autoSave,
+            autoSyncFolders = prefsBundle.autoSyncFolders,
+            watchedFolders = prefsBundle.watchedFolders,
             offlineUsedBytes = filterBundle.offlineBytes,
             searchQuery = filterBundle.query,
             libraryFilter = filterBundle.filter,
-            isImporting = filterBundle.isImporting
+            isImporting = filterBundle.isImporting,
+            isSyncingFolders = filterBundle.isSyncingFolders
         )
     }.stateIn(
         scope = viewModelScope,
@@ -246,6 +267,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setAutoSyncFolders(enabled: Boolean) {
+        viewModelScope.launch {
+            prefs.setAutoSyncFolders(enabled)
+            if (enabled) {
+                syncWatchedFolders(silent = true)
+            }
+        }
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            prefs.setThemeMode(mode)
+        }
+    }
+
+    fun toggleQuickDarkMode(currentlyDark: Boolean) {
+        val nextMode = when (uiState.value.themeMode) {
+            AppThemeMode.LIGHT -> AppThemeMode.DARK
+            AppThemeMode.DARK -> AppThemeMode.PURE_DARK
+            AppThemeMode.PURE_DARK -> AppThemeMode.LIGHT
+            AppThemeMode.SYSTEM -> if (currentlyDark) AppThemeMode.LIGHT else AppThemeMode.DARK
+        }
+        setThemeMode(nextMode)
+    }
+
     fun setLanguage(language: AppLanguage) {
         viewModelScope.launch {
             prefs.setLanguage(language)
@@ -266,6 +312,51 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _events.emit(UiMessageEvent(R.string.import_success_format, formatInt = count))
             } else {
                 _events.emit(UiMessageEvent(R.string.import_none_msg))
+            }
+        }
+    }
+
+    fun linkWatchedFolder(treeUri: Uri) {
+        viewModelScope.launch {
+            val folder = repository.takeFolderPersistablePermissionAndName(treeUri)
+            prefs.addWatchedFolder(folder)
+            isSyncingFoldersFlow.value = true
+            val autoSave = prefs.autoSaveOfflineFlow.first()
+            val added = repository.syncWatchedFolders(listOf(folder), autoSave)
+            isSyncingFoldersFlow.value = false
+            refreshOfflineBytes()
+            if (added > 0) {
+                _events.emit(UiMessageEvent(R.string.import_success_format, formatInt = added))
+            } else {
+                _events.emit(UiMessageEvent(R.string.folder_linked_msg, formatArg = folder.displayName))
+            }
+        }
+    }
+
+    fun removeWatchedFolder(uriString: String) {
+        viewModelScope.launch {
+            prefs.removeWatchedFolder(uriString)
+            _events.emit(UiMessageEvent(R.string.folder_removed_msg))
+        }
+    }
+
+    fun syncWatchedFolders(silent: Boolean = false) {
+        if (isSyncingFoldersFlow.value) return
+        viewModelScope.launch {
+            val folders = prefs.watchedFoldersFlow.first()
+            if (folders.isEmpty()) return@launch
+            if (silent && !prefs.autoSyncFoldersFlow.first()) return@launch
+
+            isSyncingFoldersFlow.value = true
+            val autoSave = prefs.autoSaveOfflineFlow.first()
+            val added = repository.syncWatchedFolders(folders, autoSave)
+            isSyncingFoldersFlow.value = false
+            refreshOfflineBytes()
+
+            if (added > 0) {
+                _events.emit(UiMessageEvent(R.string.import_success_format, formatInt = added))
+            } else if (!silent) {
+                _events.emit(UiMessageEvent(R.string.sync_up_to_date_msg))
             }
         }
     }

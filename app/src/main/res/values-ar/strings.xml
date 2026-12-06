@@ -104,4 +104,27 @@
 
     <!-- Notification Channel -->
     <string name="playback_channel_name">تشغيل الموسيقى</string>
+
+    <!-- Appearance & Theme -->
+    <string name="appearance_section">المظهر والوضع الداكن</string>
+    <string name="appearance_desc">اختر الفاتح أو الداكن أو وضع داكن اصلي (أبيض وأسود فقط) أو النظام</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_pure_dark">وضع داكن اصلي</string>
+    <string name="cd_toggle_theme">تبديل الوضع الفاتح أو الداكن</string>
+
+    <!-- Auto Local Folder Sync -->
+    <string name="auto_sync_section">إضافة الأغاني المحلية تلقائياً</string>
+    <string name="auto_sync_desc">اربط مجلدات الموسيقى على جهازك لاستيراد الأغاني الجديدة تلقائياً</string>
+    <string name="auto_sync_toggle_title">فحص تلقائي عند فتح التطبيق</string>
+    <string name="auto_sync_toggle_desc">البحث تلقائياً عن أي ملفات صوتية جديدة داخل المجلدات المربوطة</string>
+    <string name="add_watched_folder">ربط مجلد موسيقى</string>
+    <string name="sync_folders_now">مزامنة المجلدات الآن</string>
+    <string name="no_watched_folders">لم يتم ربط مجلدات بعد. اربط مجلد الموسيقى أو التنزيلات لإضافة الأغاني تلقائياً.</string>
+    <string name="folder_linked_msg">تم ربط ومزامنة المجلد: %1$s</string>
+    <string name="folder_removed_msg">تمت إزالة ربط المجلد</string>
+    <string name="sync_up_to_date_msg">جميع المجلدات المربوطة محدّثة</string>
+    <string name="syncing_folders">جارٍ فحص المجلدات المحلية…</string>
+    <string name="remove_folder_cd">إزالة المجلد</string>
 </resources>

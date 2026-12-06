@@ -105,4 +105,26 @@ class ExampleRobolectricTest {
         assertTrue(activity != null)
         controller.pause().stop().destroy()
     }
+
+    @Test
+    fun `theme mode and watched folders persist in preferences`() = runTest {
+        val prefs = com.example.data.prefs.PreferencesManager(context)
+        prefs.setThemeMode(com.example.data.model.AppThemeMode.DARK)
+        assertEquals(com.example.data.model.AppThemeMode.DARK, prefs.themeModeFlow.first())
+
+        prefs.setThemeMode(com.example.data.model.AppThemeMode.PURE_DARK)
+        assertEquals(com.example.data.model.AppThemeMode.PURE_DARK, prefs.themeModeFlow.first())
+
+        val folder = com.example.data.model.WatchedFolder(
+            uri = "content://com.android.externalstorage.documents/tree/primary%3AMusic",
+            displayName = "Music"
+        )
+        prefs.addWatchedFolder(folder)
+        val stored = prefs.watchedFoldersFlow.first()
+        assertEquals(1, stored.size)
+        assertEquals("Music", stored.first().displayName)
+
+        prefs.removeWatchedFolder(folder.uri)
+        assertTrue(prefs.watchedFoldersFlow.first().isEmpty())
+    }
 }
