@@ -500,7 +500,12 @@ fun PixelArtwork(
     val colors = PixelTheme.colors
     val shape = RoundedCornerShape(10.dp)
     val bundledId = resolveBundledCoverDrawable(track?.bundledCoverResName)
-    val coverFile = track?.coverArtPath?.let { File(it) }?.takeIf { it.exists() }
+    val coverModel: Any? = track?.coverArtPath?.let { path ->
+        when {
+            path.startsWith("http://") || path.startsWith("https://") -> path
+            else -> File(path).takeIf { it.exists() }
+        }
+    }
 
     Box(
         modifier = modifier
@@ -511,9 +516,9 @@ fun PixelArtwork(
         contentAlignment = Alignment.Center
     ) {
         when {
-            coverFile != null -> {
+            coverModel != null -> {
                 AsyncImage(
-                    model = coverFile,
+                    model = coverModel,
                     contentDescription = stringResource(R.string.cd_album_art),
                     contentScale = ContentScale.Crop,
                     colorFilter = if (colors.isPureDark) pureMonochromeColorFilter() else null,

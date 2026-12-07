@@ -28,7 +28,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 
 data class UiMessageEvent(
     @StringRes val resId: Int,
@@ -72,6 +74,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val isImportingFlow = MutableStateFlow(false)
     private val isSyncingFoldersFlow = MutableStateFlow(false)
     private val offlineBytesFlow = MutableStateFlow(0L)
+    private val transientTracksFlow = MutableStateFlow<Map<String, TrackEntity>>(emptyMap())
 
     private val _events = MutableSharedFlow<UiMessageEvent>()
     val events: SharedFlow<UiMessageEvent> = _events.asSharedFlow()
@@ -115,13 +118,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         FilterBundle(query, filter, importing, syncing, bytes)
     }
 
-    val uiState: StateFlow<MainUiState> = combine(
+    private val trackSourcesFlow = combine(
         repository.allTracks,
+        transientTracksFlow
+    ) { allTracks, transientTracks ->
+        allTracks to transientTracks
+    }
+
+    val uiState: StateFlow<MainUiState> = combine(
+        trackSourcesFlow,
         repository.playlistsWithTracks,
         playbackManager.state,
         prefsBundleFlow,
         filterBundleFlow
-    ) { allTracks, playlists, playback, prefsBundle, filterBundle ->
+    ) { (allTracks, transientTracks), playlists, playback, prefsBundle, filterBundle ->
         val visibleTracks = if (prefsBundle.offlineOnly) {
             allTracks.filter { it.isOfflineAvailable }
         } else {
@@ -143,7 +153,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             matchesFilter && matchesQuery
         }
 
-        val trackById = allTracks.associateBy { it.id }
+        val trackById = transientTracks + allTracks.associateBy { it.id }
         val currentTrack = playback.currentTrackId?.let { trackById[it] }
         val queueTracks = playback.queueTrackIds.mapNotNull { trackById[it] }
 
@@ -186,6 +196,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 playbackManager.setRepeatMode(mode)
             }
         }
+        viewModelScope.launch {
+            playbackManager.playbackErrors.collect {
+                _events.emit(UiMessageEvent(R.string.yt_stream_failed))
+            }
+        }
     }
 
     private fun refreshOfflineBytes() {
@@ -206,8 +221,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun ytTrackId(url: String): String {
+        val videoId = YouTubeMusicRepository.extractVideoId(url)
+        return if (videoId != null) {
+            "yt_$videoId"
+        } else {
+            "yt_${url.hashCode().toString().replace("-", "n")}"
+        }
+    }
+
+    suspend fun searchYouTubeSongs(query: String): List<YouTubeSong> =
+        repository.searchSongs(query)
+
+    suspend fun resolveYouTubeStreamUrl(videoUrl: String): String? {
+        val url = repository.getAudioStreamUrl(videoUrl)
+        if (url == null) {
+            _events.emit(UiMessageEvent(R.string.yt_stream_failed))
+        }
+        return url
+    }
+
     fun playYouTubeSong(song: YouTubeSong, streamUrl: String, autoDownloadOffline: Boolean = true) {
-        val trackId = "yt_${song.url.hashCode().toString().replace("-", "n")}"
+        val trackId = ytTrackId(song.url)
+        val existingOffline = uiState.value.allTracks.firstOrNull {
+            it.id == trackId &&
+                it.isOfflineAvailable &&
+                !it.offlineFilePath.isNullOrBlank() &&
+                File(it.offlineFilePath).exists()
+        }
+        if (existingOffline != null) {
+            playbackManager.playTracks(listOf(existingOffline), startIndex = 0)
+            return
+        }
+
         val track = TrackEntity(
             id = trackId,
             title = song.title,
@@ -221,6 +267,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             fileSizeBytes = 0L,
             addedAt = System.currentTimeMillis()
         )
+        transientTracksFlow.update { it + (trackId to track) }
         playbackManager.playTracks(listOf(track), startIndex = 0)
 
         if (autoDownloadOffline) {
@@ -230,7 +277,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     refreshOfflineBytes()
                     if (saved.isOfflineAvailable) {
                         _events.emit(UiMessageEvent(R.string.yt_download_success, formatArg = song.title))
+                    } else {
+                        _events.emit(UiMessageEvent(R.string.yt_download_failed))
                     }
+                }.onFailure {
+                    _events.emit(UiMessageEvent(R.string.yt_download_failed))
                 }
             }
         }
@@ -243,7 +294,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             try {
-                val realStreamUrl = streamUrl ?: YouTubeMusicRepository().getAudioStreamUrl(song.url)
+                val trackId = ytTrackId(song.url)
+                val existingOffline = uiState.value.allTracks.firstOrNull {
+                    it.id == trackId &&
+                        it.isOfflineAvailable &&
+                        !it.offlineFilePath.isNullOrBlank() &&
+                        File(it.offlineFilePath).exists()
+                }
+                if (existingOffline != null) {
+                    onFinished?.invoke(true)
+                    return@launch
+                }
+
+                val realStreamUrl = streamUrl ?: repository.getAudioStreamUrl(song.url)
                 if (realStreamUrl == null) {
                     onFinished?.invoke(false)
                     _events.emit(UiMessageEvent(R.string.yt_download_failed))
@@ -272,13 +335,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             var successCount = 0
-            val ytRepo = YouTubeMusicRepository()
             songs.forEachIndexed { index, song ->
                 try {
-                    val stream = ytRepo.getAudioStreamUrl(song.url)
-                    if (stream != null) {
-                        val saved = repository.saveYouTubeTrack(song, stream, downloadOffline = true)
-                        if (saved.isOfflineAvailable) successCount++
+                    val trackId = ytTrackId(song.url)
+                    val existingOffline = uiState.value.allTracks.firstOrNull {
+                        it.id == trackId &&
+                            it.isOfflineAvailable &&
+                            !it.offlineFilePath.isNullOrBlank() &&
+                            File(it.offlineFilePath).exists()
+                    }
+                    if (existingOffline != null) {
+                        successCount++
+                    } else {
+                        val stream = repository.getAudioStreamUrl(song.url)
+                        if (stream != null) {
+                            val saved = repository.saveYouTubeTrack(song, stream, downloadOffline = true)
+                            if (saved.isOfflineAvailable) successCount++
+                        }
                     }
                 } catch (_: Exception) {}
                 onProgress(index + 1, songs.size)
@@ -287,6 +360,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             onFinished(successCount)
             if (successCount > 0) {
                 _events.emit(UiMessageEvent(R.string.yt_download_multiple_success, formatInt = successCount))
+            } else if (songs.isNotEmpty()) {
+                _events.emit(UiMessageEvent(R.string.yt_download_failed))
             }
         }
     }

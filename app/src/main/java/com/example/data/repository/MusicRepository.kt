@@ -360,18 +360,23 @@ class MusicRepository(
         streamUrl: String,
         downloadOffline: Boolean
     ): TrackEntity = withContext(Dispatchers.IO) {
-        val trackId = "yt_${song.url.hashCode().toString().replace("-", "n")}"
+        val videoId = YouTubeMusicRepository.extractVideoId(song.url)
+        val trackId = if (videoId != null) "yt_$videoId" else "yt_${song.url.hashCode().toString().replace("-", "n")}"
         val existing = dao.getTrackById(trackId)
-        if (existing != null && existing.isOfflineAvailable && existing.offlineFilePath != null) {
+        if (existing != null &&
+            existing.isOfflineAvailable &&
+            !existing.offlineFilePath.isNullOrBlank() &&
+            java.io.File(existing.offlineFilePath).exists()
+        ) {
             return@withContext existing
         }
 
         val localCover = offlineFileManager.downloadCoverArtFromUrl(song.thumbnailUrl, trackId)
-        var offlinePath: String? = existing?.offlineFilePath
-        var offlineBytes = existing?.fileSizeBytes ?: 0L
-        var isOffline = existing?.isOfflineAvailable ?: false
+        var offlinePath: String? = existing?.offlineFilePath?.takeIf { java.io.File(it).exists() }
+        var offlineBytes = if (offlinePath != null) java.io.File(offlinePath).length() else 0L
+        var isOffline = offlinePath != null
 
-        if (downloadOffline) {
+        if (downloadOffline && !isOffline) {
             val cached = offlineFileManager.downloadUrlToOfflineFile(streamUrl, trackId)
             if (cached != null) {
                 offlinePath = cached.first

@@ -56,9 +56,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.data.repository.YouTubeMusicRepository
 import com.example.data.repository.YouTubeSong
 import com.example.ui.MainViewModel
+import java.io.File
 import com.example.ui.components.PixelButton
 import com.example.ui.components.PixelCard
 import com.example.ui.components.PixelCheckIcon
@@ -80,7 +80,6 @@ fun YouTubeSearchScreen(
 ) {
     val colors = PixelTheme.colors
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
-    val repository = remember { YouTubeMusicRepository() }
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -100,14 +99,19 @@ fun YouTubeSearchScreen(
     var isBatchDownloading by remember { mutableStateOf(false) }
     var batchProgress by remember { mutableStateOf(0 to 0) }
 
-    // Offline downloaded track ids from database
-    val downloadedTrackIds = remember(uiState.allTracks) {
-        uiState.allTracks.filter { it.isOfflineAvailable }.map { it.id }.toSet()
+    // Offline downloaded tracks keyed by deterministic track id from database
+    val offlineTracksById = remember(uiState.allTracks) {
+        uiState.allTracks
+            .filter {
+                it.isOfflineAvailable &&
+                    !it.offlineFilePath.isNullOrBlank() &&
+                    File(it.offlineFilePath).exists()
+            }
+            .associateBy { it.id }
     }
 
     fun isSongDownloaded(song: YouTubeSong): Boolean {
-        val trackId = "yt_${song.url.hashCode().toString().replace("-", "n")}"
-        return trackId in downloadedTrackIds
+        return mainViewModel.ytTrackId(song.url) in offlineTracksById
     }
 
     fun performSearch() {
@@ -117,7 +121,7 @@ fun YouTubeSearchScreen(
         hasSearched = true
         selectedSongUrls.clear()
         scope.launch {
-            val results = repository.searchSongs(searchQuery)
+            val results = mainViewModel.searchYouTubeSongs(searchQuery)
             searchResults = results
             isLoading = false
         }
@@ -470,11 +474,14 @@ fun YouTubeSearchScreen(
                         onClick = {
                             if (isSelectionMode) {
                                 selectedSongUrls[song.url] = !isChecked
-                            } else {
-                                if (!isSongPlaying) {
+                            } else if (!isSongPlaying) {
+                                val existingOffline = offlineTracksById[mainViewModel.ytTrackId(song.url)]
+                                if (existingOffline != null) {
+                                    mainViewModel.playTrackFromList(existingOffline, uiState.allTracks)
+                                } else {
                                     loadingSongUrl = song.url
                                     scope.launch {
-                                        val streamUrl = repository.getAudioStreamUrl(song.url)
+                                        val streamUrl = mainViewModel.resolveYouTubeStreamUrl(song.url)
                                         loadingSongUrl = null
                                         if (streamUrl != null) {
                                             mainViewModel.playYouTubeSong(

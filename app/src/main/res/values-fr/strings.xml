@@ -138,4 +138,5 @@
     <string name="yt_deselect_all">Tout désélectionner</string>
     <string name="yt_download_selected">Télécharger la sélection (%1$d)</string>
     <string name="yt_downloading_progress">Téléchargement de %1$d sur %2$d…</string>
+    <string name="yt_stream_failed">Impossible de charger le flux audio. Réessayez.</string>
 </resources>
